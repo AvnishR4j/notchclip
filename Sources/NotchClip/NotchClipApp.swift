@@ -6,6 +6,9 @@ import AppKit
 enum NotchClipMain {
     static func main() {
         let app = NSApplication.shared
+        if CommandLine.arguments.contains("--self-test") {
+            exit(SelfTest.run())
+        }
         if CommandLine.arguments.contains("--print-geometry") {
             // Diagnostic: show what the app reads about the notch, then quit.
             if let g = NotchGeometry.current() {
