@@ -34,6 +34,8 @@ The script builds a release binary with Swift Package Manager, assembles `build/
 scripts/test.sh
 ```
 
+`.build/release/NotchClip --bench` measures hover-to-open time, frame timing at the display's refresh rate, close time and search typing, using 500 sample items in a temporary history (your real history isn't touched; the panel shows at the notch for a few seconds).
+
 Unit tests for the history rules, duplicate handling, auto-clear, search and sensitive-text detection (Swift Testing).
 
 ```bash

@@ -5,7 +5,9 @@ struct NotchRootView<Content: View>: View {
     let model: NotchModel
     @ViewBuilder var content: () -> Content
 
-    static var spring: Animation { .spring(response: 0.36, dampingFraction: 0.82) }
+    /// Snappy to open, a little quicker to close.
+    static var spring: Animation { .spring(response: 0.28, dampingFraction: 0.86) }
+    static var closeSpring: Animation { .spring(response: 0.22, dampingFraction: 0.9) }
 
     var body: some View {
         let open = model.isOpen
@@ -18,11 +20,14 @@ struct NotchRootView<Content: View>: View {
 
         ZStack(alignment: .top) {
             shape.fill(Color.black)
-            if open {
-                content()
-                    .padding(.horizontal, ear)
-                    .transition(.opacity.combined(with: .scale(scale: 0.96, anchor: .top)))
-            }
+            // The panel's content stays built at its full size; opening just reveals it through
+            // the growing island, so nothing has to be created or laid out at the moment of opening.
+            content()
+                .padding(.horizontal, 12)
+                .frame(width: model.openWidth + 24, height: model.openHeight, alignment: .top)
+                .opacity(open ? 1 : 0)
+                .scaleEffect(open ? 1 : 0.96, anchor: .top)
+                .allowsHitTesting(open)
         }
         .frame(width: width, height: height, alignment: .top)
         .clipShape(shape)
@@ -32,8 +37,8 @@ struct NotchRootView<Content: View>: View {
         )
         .opacity(model.hiddenForFullscreen && !open ? 0 : 1)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .animation(Self.spring, value: open)
-        .animation(Self.spring, value: height)
+        .animation(open ? Self.spring : Self.closeSpring, value: open)
+        .animation(open ? Self.spring : Self.closeSpring, value: height)
         .animation(.spring(response: 0.28, dampingFraction: 0.55), value: model.pulse)
         .animation(.easeInOut(duration: 0.2), value: model.hiddenForFullscreen)
         .preferredColorScheme(.dark)

@@ -39,12 +39,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         store.onItemAdded = { [weak self] item, isNew in
             self?.notch?.pulse()
             if isNew { self?.ocr?.enqueue(item) }
+            // Prepare the card picture now, so opening the panel never waits for it.
+            if let path = item.filePath, item.kind == .image || item.kind == .screenshot {
+                ThumbnailCache.shared.prewarm([path])
+            }
         }
         clipboard.start()
         let screenshots = ScreenshotWatcher(store: store, settings: settings)
         self.screenshots = screenshots
         screenshots.start()
         ocr.enqueuePending()
+        ThumbnailCache.shared.prewarm(store.items.filter { $0.kind == .image || $0.kind == .screenshot }.compactMap(\.filePath))
         settingsWindow = SettingsWindowController(settings: settings, store: store, screenshots: screenshots,
                                                   pasteAccess: { [weak clipboard] in clipboard?.accessBehavior ?? .default })
         installMainMenu()
@@ -104,7 +109,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             MainActor.assumeIsolated { self?.notch?.close() }
         }
         closeAfterCopy = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+        // Long enough to see the checkmark, short enough to feel instant.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.15, execute: work)
     }
 
     /// Clears unpinned items now, keeping their files for 5 seconds in case of Undo.
@@ -230,7 +236,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         // Let the closing animation finish before dropping thumbnails.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
             MainActor.assumeIsolated {
-                if self?.notch?.model.isOpen == false { ThumbnailCache.shared.removeAll() }
+                if self?.notch?.model.isOpen == false { ThumbnailCache.shared.panelClosed() }
             }
         }
     }

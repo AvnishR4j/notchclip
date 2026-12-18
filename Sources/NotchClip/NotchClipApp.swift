@@ -38,6 +38,9 @@ enum NotchClipMain {
             }
             exit(0)
         }
+        if CommandLine.arguments.contains("--bench") {
+            exit(Bench.run())
+        }
         if CommandLine.arguments.contains("--self-test") {
             exit(SelfTest.run())
         }

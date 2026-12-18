@@ -52,7 +52,7 @@ struct PanelView: View {
                     row(height: Self.cardSize.height + 6, ids: recent.map(\.id)) {
                         LazyHStack(spacing: 10) {
                             ForEach(Array(recent.enumerated()), id: \.element.id) { index, item in
-                                CardView(item: item, index: index, actions: actions,
+                                CardView(item: item, index: index, shown: model.cardsShown, actions: actions,
                                          copied: model.copiedID == item.id, selected: model.selectedID == item.id)
                                     .id(item.id)
                             }
@@ -257,12 +257,13 @@ extension ClipFilter {
 struct CardView: View {
     let item: ClipItem
     let index: Int
+    /// The panel is open: cards rise in one after another.
+    let shown: Bool
     let actions: PanelActions
     let copied: Bool
     let selected: Bool
     private let hoverState = State(initialValue: false)
     private var hovering: Bool { hoverState.wrappedValue }
-    private let appearedState = State(initialValue: false)
 
     private var isPicture: Bool { item.kind == .image || item.kind == .screenshot }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 14, style: .continuous) }
@@ -295,13 +296,9 @@ struct CardView: View {
         .overlay(shape.inset(by: -2).strokeBorder(Color.white.opacity(selected ? 0.55 : 0), lineWidth: 1.5))
         .contentShape(shape)
         .scaleEffect(hovering ? 1.03 : 1)
-        .opacity(appearedState.wrappedValue ? 1 : 0)
-        .offset(y: appearedState.wrappedValue ? 0 : 6)
-        .onAppear {
-            withAnimation(NotchRootView<EmptyView>.spring.delay(Double(min(index, 10)) * 0.02)) {
-                appearedState.wrappedValue = true
-            }
-        }
+        .opacity(shown ? 1 : 0)
+        .offset(y: shown ? 0 : 6)
+        .animation(shown ? NotchRootView<EmptyView>.spring.delay(Double(min(index, 10)) * 0.02) : nil, value: shown)
         .onHover { hoverState.wrappedValue = $0 }
         .onTapGesture { actions.copy(item) }
         .onDrag { actions.dragProvider(item) }

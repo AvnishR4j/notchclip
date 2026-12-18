@@ -10,6 +10,9 @@ final class NotchModel {
     var isOpen = false
     var pulse = false
     var hiddenForFullscreen = false
+    /// Cards rise in when the panel opens; they're reset quietly after it has closed,
+    /// so closing animates only the island.
+    var cardsShown = false
 
     /// Search appears only on demand: typing, or the magnifier in the left ear.
     var searchActive = false

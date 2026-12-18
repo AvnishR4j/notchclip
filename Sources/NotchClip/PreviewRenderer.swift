@@ -80,7 +80,7 @@ enum PreviewRenderer {
         }
 
         render("closed.png")
-        model.isOpen = true
+        model.isOpen = true; model.cardsShown = true
         render("open.png")
         model.selectedID = store.items.first { !$0.pinned }?.id
         model.pendingUndoCount = 6

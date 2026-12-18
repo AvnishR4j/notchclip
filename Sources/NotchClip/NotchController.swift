@@ -1,4 +1,5 @@
 import AppKit
+import QuartzCore
 import SwiftUI
 
 /// Shows and hides the panel around the notch: places it, watches the pointer,
@@ -12,15 +13,29 @@ final class NotchController {
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var openWork: DispatchWorkItem?
     private var closeWork: DispatchWorkItem?
-    private var trackTimer: Timer?
+    private var tracker: PanelTracker?
+    /// The last pointer sample, for telling a deliberate move to the notch from a quick pass along the menu bar.
+    private var lastSample: (point: CGPoint, time: TimeInterval)?
+    private var lastSpeed: CGFloat = 0
     /// Opened from the menu: stays open until the pointer has visited and left, or a click outside.
     private var sticky = false
     private var pointerVisited = false
 
-    static let openDelay: TimeInterval = 0.15
-    static let closeGrace: TimeInterval = 0.3
+    /// A pointer that arrives at the notch slower than this opens it at once.
+    static let deliberateSpeed: CGFloat = 1400 // points per second
+    /// A faster pointer must stay on the notch this long, so passing by doesn't open it.
+    static let passByDwell: TimeInterval = 0.07
+    static let closeGrace: TimeInterval = 0.18
 
     var onClose: (() -> Void)?
+    /// For the benchmark: a pointer position to use instead of the real one, and a hook when the panel opens.
+    var pointerOverride: CGPoint?
+    var onOpen: (() -> Void)?
+    var hostView: NSView? { panel?.contentView }
+    var window: NSPanel? { panel }
+    private var mouse: CGPoint { pointerOverride ?? NSEvent.mouseLocation }
+    /// For the benchmark: the pointer has moved to `pointerOverride`.
+    func simulatePointerMove() { pointerMoved() }
     /// Keys pressed while the panel is open: (key code, characters, modifiers). Return true if handled.
     var keyHandler: ((UInt16, String, NSEvent.ModifierFlags) -> Bool)?
 
@@ -51,6 +66,11 @@ final class NotchController {
             host.autoresizingMask = [.width, .height]
             panel.contentView = host
             self.panel = panel
+            // Enter/exit events for the panel area replace polling while it's open.
+            let tracker = PanelTracker { [weak self] in self?.pointerMoved() }
+            host.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect],
+                                                owner: tracker, userInfo: nil))
+            self.tracker = tracker
         }
         panel?.setFrame(frame, display: true)
         panel?.orderFrontRegardless()
@@ -60,8 +80,9 @@ final class NotchController {
 
     private var closedZone: CGRect {
         let g = model.geometry
-        let width = model.closedWidth + 24
-        let height = max(model.closedHeight, 8) + 2
+        // A little larger than the notch (wider, and a bit below it) so it's easy to hit.
+        let width = model.closedWidth + 40
+        let height = max(model.closedHeight, 8) + 8
         return CGRect(x: g.centerX - width / 2, y: g.topY - height, width: width, height: height + 2)
     }
 
@@ -110,7 +131,8 @@ final class NotchController {
     }
 
     private func pointerMoved() {
-        let point = NSEvent.mouseLocation
+        let point = mouse
+        defer { lastSample = (point, CACurrentMediaTime()) }
         if model.isOpen {
             if openZone.contains(point) {
                 pointerVisited = true
@@ -119,15 +141,30 @@ final class NotchController {
                 scheduleClose()
             }
         } else if closedZone.contains(point) {
-            scheduleOpen()
+            lastSpeed = pointerSpeed(at: point)
+            if lastSpeed < Self.deliberateSpeed {
+                open()
+            } else {
+                scheduleOpen()
+            }
         } else {
             openWork?.cancel()
             openWork = nil
         }
     }
 
+    /// Speed of the pointer since the previous sample, in points per second.
+    private func pointerSpeed(at point: CGPoint) -> CGFloat {
+        guard let last = lastSample else { return 0 }
+        let dt = CACurrentMediaTime() - last.time
+        // An old sample says the pointer was resting; very close samples are too noisy to judge.
+        guard dt < 0.1 else { return 0 }
+        guard dt > 0.001 else { return .greatestFiniteMagnitude }
+        return hypot(point.x - last.point.x, point.y - last.point.y) / dt
+    }
+
     private func clickedOutside() {
-        guard model.isOpen, !openZone.contains(NSEvent.mouseLocation) else { return }
+        guard model.isOpen, !openZone.contains(mouse) else { return }
         close()
     }
 
@@ -137,11 +174,18 @@ final class NotchController {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.openWork = nil
-                if self.closedZone.contains(NSEvent.mouseLocation) { self.open() }
+                guard self.closedZone.contains(self.mouse) else { return }
+                // Still sweeping past at speed: not meant for the notch. Check again shortly.
+                let resting = CACurrentMediaTime() - (self.lastSample?.time ?? 0) > 0.03
+                if resting || self.lastSpeed < Self.deliberateSpeed {
+                    self.open()
+                } else {
+                    self.scheduleOpen()
+                }
             }
         }
         openWork = work
-        DispatchQueue.main.asyncAfter(deadline: .now() + Self.openDelay, execute: work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + Self.passByDwell, execute: work)
     }
 
     private func scheduleClose() {
@@ -150,7 +194,7 @@ final class NotchController {
             MainActor.assumeIsolated {
                 guard let self else { return }
                 self.closeWork = nil
-                if self.openZone.contains(NSEvent.mouseLocation) { return }
+                if self.openZone.contains(self.mouse) { return }
                 if NSEvent.pressedMouseButtons != 0 {
                     // Probably dragging a card out; wait until the button is released.
                     self.scheduleClose()
@@ -179,17 +223,12 @@ final class NotchController {
         guard !model.isOpen else { return }
         model.pulse = false
         model.isOpen = true
+        model.cardsShown = true
         panel?.ignoresMouseEvents = false
         panel?.orderFrontRegardless()
         // Take keyboard focus (without activating the app) so arrows, Return and typing work.
         panel?.makeKey()
-        // While open, check the pointer a few times a second in case events are missed.
-        let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.pointerMoved() }
-        }
-        timer.tolerance = 0.05
-        RunLoop.main.add(timer, forMode: .common)
-        trackTimer = timer
+        onOpen?()
     }
 
     func toggle() {
@@ -198,11 +237,17 @@ final class NotchController {
 
     func close() {
         cancelClose()
-        trackTimer?.invalidate()
-        trackTimer = nil
         guard model.isOpen else { return }
         model.isOpen = false
         sticky = false
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.model.isOpen else { return }
+                var quiet = Transaction()
+                quiet.disablesAnimations = true
+                withTransaction(quiet) { self.model.cardsShown = false }
+            }
+        }
         if let panel {
             panel.ignoresMouseEvents = true
             if panel.isKeyWindow {
@@ -270,4 +315,19 @@ final class NotchController {
             model.hiddenForFullscreen = fullscreen
         }
     }
+}
+
+/// Receives enter and exit events for the panel's area.
+private final class PanelTracker: NSResponder {
+    private let changed: @MainActor () -> Void
+
+    init(changed: @escaping @MainActor () -> Void) {
+        self.changed = changed
+        super.init()
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    override func mouseEntered(with event: NSEvent) { MainActor.assumeIsolated { changed() } }
+    override func mouseExited(with event: NSEvent) { MainActor.assumeIsolated { changed() } }
 }
