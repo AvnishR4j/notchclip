@@ -1,0 +1,236 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NotchClip — clipboard history in your MacBook notch</title>
+<meta name="description" content="NotchClip keeps your clipboard and screenshot history in a black panel that grows out of the MacBook notch. Free, private, no internet access.">
+<meta name="color-scheme" content="dark">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --fg:#f5f5f7;
+  --fg2:rgba(245,245,247,.72);
+  --fg3:rgba(245,245,247,.56);
+  --line:rgba(255,255,255,.1);
+  --card:#111113;
+  --accent:#7aa7ff;
+}
+html{background:#000;color:var(--fg);-webkit-text-size-adjust:100%}
+body{
+  font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text","Helvetica Neue",Helvetica,Arial,sans-serif;
+  font-size:17px;line-height:1.5;letter-spacing:-.01em;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:6px}
+.skip{position:absolute;left:-9999px;top:0}
+.skip:focus{left:16px;top:16px;background:#fff;color:#000;padding:8px 14px;border-radius:8px;z-index:10}
+.wrap{max-width:980px;margin:0 auto;padding:0 24px}
+section{padding:112px 0;border-top:1px solid var(--line)}
+h1,h2,h3{font-weight:600;letter-spacing:-.025em;line-height:1.08}
+h2{font-size:clamp(32px,5vw,48px);margin-bottom:16px}
+.lede{color:var(--fg2);font-size:clamp(18px,2.2vw,21px);max-width:620px}
+.eyebrow{color:var(--fg3);font-size:14px;letter-spacing:.02em;margin-bottom:12px}
+
+/* Hero */
+.hero{position:relative;text-align:center;padding:72px 0 96px;overflow:hidden}
+.hero::before{
+  content:"";position:absolute;left:50%;top:-180px;width:760px;height:520px;
+  transform:translateX(-50%);pointer-events:none;
+  background:radial-gradient(closest-side,rgba(122,167,255,.16),rgba(122,167,255,0));
+}
+.hero h1{font-size:clamp(48px,9vw,88px);position:relative}
+.hero .lede{margin:18px auto 0;position:relative}
+
+/* Illustration */
+.stage{
+  position:relative;margin:64px auto 0;max-width:640px;aspect-ratio:16/10;
+  border-radius:22px;border:1px solid var(--line);
+  background:linear-gradient(180deg,#0c0d10 0%,#050507 100%);
+  overflow:hidden;
+}
+.menubar{position:absolute;inset:0 0 auto 0;height:28px;background:rgba(255,255,255,.04)}
+.panel{
+  position:absolute;left:50%;top:0;transform:translateX(-50%);
+  width:22%;height:7%;background:#000;
+  border-radius:0 0 14px 14px;
+  box-shadow:0 0 0 1px rgba(255,255,255,.06),0 24px 60px rgba(0,0,0,.6);
+  animation:grow 6s cubic-bezier(.2,.9,.2,1) infinite;
+  overflow:hidden;
+}
+.cards{
+  position:absolute;left:5%;right:5%;bottom:9%;top:22%;
+  display:grid;grid-template-columns:repeat(4,1fr);gap:4%;
+  opacity:0;animation:fade 6s ease infinite;
+}
+.search{
+  position:absolute;left:5%;right:5%;top:8%;height:8%;border-radius:8px;
+  background:rgba(255,255,255,.07);opacity:0;animation:fade 6s ease infinite;
+}
+.c{background:var(--card);border:1px solid rgba(255,255,255,.08);border-radius:10px;padding:10%;display:flex;flex-direction:column;gap:9%}
+.c i{display:block;height:7%;min-height:3px;border-radius:2px;background:rgba(255,255,255,.22)}
+.c i:nth-child(2){width:80%;background:rgba(255,255,255,.14)}
+.c i:nth-child(3){width:55%;background:rgba(255,255,255,.14)}
+.c.img{background:linear-gradient(135deg,#1d2a44,#0f1320 60%,#2a1d33)}
+.c.shot{background:linear-gradient(180deg,#1a1a1d 0 30%,#0e0e10 30%);}
+.c.link i:first-child{background:rgba(122,167,255,.6)}
+@keyframes grow{
+  0%,12%{width:22%;height:7%;border-radius:0 0 14px 14px}
+  28%,78%{width:84%;height:62%;border-radius:0 0 26px 26px}
+  94%,100%{width:22%;height:7%;border-radius:0 0 14px 14px}
+}
+@keyframes fade{0%,26%{opacity:0}36%,72%{opacity:1}80%,100%{opacity:0}}
+
+/* Download */
+.cta{margin-top:56px;display:flex;flex-direction:column;align-items:center;gap:14px;position:relative}
+.btn{
+  display:inline-block;background:var(--fg);color:#000;text-decoration:none;
+  font-weight:600;font-size:17px;padding:14px 30px;border-radius:999px;
+  transition:background .2s ease;
+}
+.btn:hover{background:#fff}
+.meta{color:var(--fg3);font-size:14px}
+.meta a{color:var(--fg2)}
+
+/* Features */
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:56px 64px;margin-top:64px}
+.feat h3{font-size:22px;margin-bottom:8px}
+.feat p{color:var(--fg2)}
+
+/* Steps */
+ol.steps{list-style:none;counter-reset:s;margin-top:48px;display:grid;gap:28px;max-width:680px}
+ol.steps li{counter-increment:s;display:grid;grid-template-columns:40px 1fr;gap:16px;color:var(--fg2)}
+ol.steps li::before{
+  content:counter(s);width:32px;height:32px;border-radius:50%;
+  border:1px solid rgba(255,255,255,.24);color:var(--fg);
+  display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:600;
+}
+ol.steps strong{color:var(--fg);font-weight:600}
+code{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;background:rgba(255,255,255,.08);padding:2px 6px;border-radius:6px;word-break:break-all}
+.note{margin-top:32px;color:var(--fg3);font-size:15px;max-width:680px}
+
+/* Specs */
+dl.specs{margin-top:48px;display:grid;grid-template-columns:200px 1fr;max-width:680px}
+dl.specs dt,dl.specs dd{padding:18px 0;border-top:1px solid var(--line)}
+dl.specs dt{color:var(--fg3)}
+dl.specs dd{color:var(--fg)}
+
+footer{border-top:1px solid var(--line);padding:40px 0 56px;color:var(--fg3);font-size:14px}
+footer .wrap{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+
+@media (max-width:720px){
+  section{padding:80px 0}
+  .hero{padding:48px 0 72px}
+  .grid{grid-template-columns:1fr;gap:40px}
+  dl.specs{grid-template-columns:1fr}
+  dl.specs dd{border-top:0;padding-top:0}
+  .stage{border-radius:16px}
+  .cards{grid-template-columns:repeat(2,1fr);gap:5%}
+  .c:nth-child(n+3){display:none}
+}
+@media (prefers-reduced-motion:reduce){
+  .panel,.cards,.search{animation:none}
+  .panel{width:84%;height:62%;border-radius:0 0 26px 26px}
+  .cards,.search{opacity:1}
+  .btn{transition:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<main id="main">
+  <header class="hero">
+    <div class="wrap">
+      <p class="eyebrow">Free for Mac</p>
+      <h1>NotchClip</h1>
+      <p class="lede">Your clipboard and screenshot history, in a black panel that grows out of the MacBook notch.</p>
+
+      <div class="stage" role="img" aria-label="Illustration: the MacBook notch expands into a black panel showing a search bar and cards for copied text, a link, an image and a screenshot.">
+        <div class="menubar"></div>
+        <div class="panel">
+          <div class="search"></div>
+          <div class="cards">
+            <div class="c"><i></i><i></i><i></i></div>
+            <div class="c link"><i></i><i></i></div>
+            <div class="c img"></div>
+            <div class="c shot"></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cta">
+        <a class="btn" href="NotchClip-1.0.dmg" download>Download NotchClip 1.0</a>
+        <p class="meta">Free · macOS 15.4 or later · Also available as a <a href="NotchClip-1.0.zip" download>.zip</a></p>
+      </div>
+    </div>
+  </header>
+
+  <section aria-labelledby="features-h">
+    <div class="wrap">
+      <h2 id="features-h">Everything you copied. One hover away.</h2>
+      <p class="lede">Hover the notch and it opens in milliseconds. Move away and it closes.</p>
+      <div class="grid">
+        <div class="feat">
+          <h3>Saves what you copy</h3>
+          <p>Text, links, images, files and screenshots, including screenshots macOS copies to the clipboard. Click a card to copy it back, or drag it into another app.</p>
+        </div>
+        <div class="feat">
+          <h3>Search by typing</h3>
+          <p>Just start typing. It finds text, links, file names, the source app, and words inside images and screenshots, recognised on your Mac with Apple's Vision.</p>
+        </div>
+        <div class="feat">
+          <h3>Stays out of the way</h3>
+          <p>Icon-only filters, pinned items, clear with a 5-second undo, and full keyboard control: arrows, Return to copy, ⌘⌫ to delete, Esc to close.</p>
+        </div>
+        <div class="feat">
+          <h3>Private by design</h3>
+          <p>No internet access at all. Sandboxed. Things that look like passwords or card numbers stay masked until you hover.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="install-h">
+    <div class="wrap">
+      <h2 id="install-h">Install in a minute.</h2>
+      <p class="lede">NotchClip isn't notarized by Apple, so macOS asks you to allow it once.</p>
+      <ol class="steps">
+        <li><span>Open <strong>NotchClip-1.0.dmg</strong> and drag NotchClip to <strong>Applications</strong>. Then eject the disk.</span></li>
+        <li><span>Double-click NotchClip. When macOS says it can't verify the developer, click <strong>Done</strong> (not Move to Trash).</span></li>
+        <li><span>Open <strong>System Settings › Privacy &amp; Security</strong>, scroll to <strong>Security</strong>, and click <strong>Open Anyway</strong> next to the NotchClip message.</span></li>
+        <li><span>Confirm with <strong>Open Anyway</strong> and your password or Touch ID. You only do this once.</span></li>
+      </ol>
+      <p class="note">Comfortable with Terminal? Run <code>xattr -dr com.apple.quarantine /Applications/NotchClip.app</code> instead of steps 2–4. On first launch, tell NotchClip where your screenshots go, and choose Allow if macOS asks about pasting from other apps.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="privacy-h">
+    <div class="wrap">
+      <h2 id="privacy-h">Nothing leaves your Mac.</h2>
+      <p class="lede">NotchClip has no network permission, so it can't connect to the internet. It's sandboxed, and your history stays on your Mac. Items password managers mark private are never saved. Optional auto-clear and a history limit are in Settings.</p>
+    </div>
+  </section>
+
+  <section aria-labelledby="req-h">
+    <div class="wrap">
+      <h2 id="req-h">Requirements</h2>
+      <dl class="specs">
+        <dt>macOS</dt><dd>15.4 or later</dd>
+        <dt>Chip</dt><dd>Apple silicon or Intel</dd>
+        <dt>Best on</dt><dd>MacBooks with a notch. Other Macs get a small black pill at the top centre of the screen.</dd>
+        <dt>Price</dt><dd>Free</dd>
+      </dl>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Made by Avnish Raj</span>
+    <span>Built from scratch with Apple frameworks only.</span>
+  </div>
+</footer>
+</body>
+</html>

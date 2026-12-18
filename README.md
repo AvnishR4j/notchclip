@@ -19,7 +19,7 @@ On first launch NotchClip asks where your screenshots go. Choose Clipboard if ma
 
 ## Build and run
 
-Needs macOS 26 or later and Swift 6. The Command Line Tools are enough.
+Runs on macOS 15.4 or later, on Apple silicon and Intel Macs (universal binary). Building needs Swift 6; the Command Line Tools are enough.
 
 ```bash
 scripts/build-app.sh
@@ -61,3 +61,7 @@ History is stored as JSON in the app's container (`~/Library/Containers/com.avni
 - SwiftData isn't usable with only the Command Line Tools (its macro plugin ships with Xcode), so history is a JSON file instead.
 - For the same reason the views use `State(initialValue:)` instead of the `@State` attribute.
 - Xcode will be needed for proper signing with a Developer ID, notarization and distribution. The ad-hoc signature changes with each build, so after rebuilding macOS may ask again for clipboard access and the screenshots folder.
+
+## Release
+
+`dist/` holds the 1.0 release: `NotchClip-1.0.dmg` and `NotchClip-1.0.zip` (built with `scripts/build-app.sh`, then `hdiutil` and `ditto`; not kept in git), `SHA256SUMS.txt`, `INSTALL.md` for people downloading it, `LAUNCH-POST.md`, and `site/index.html`, a self-contained landing page. The app icon is drawn by `scripts/make-icon.swift`. NotchClip is free to use under the terms in `LICENSE`.

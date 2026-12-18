@@ -4,7 +4,7 @@ import PackageDescription
 let package = Package(
     name: "NotchClip",
     platforms: [
-        .macOS(.v26)
+        .macOS("15.4") // the paste-permission API needs 15.4
     ],
     targets: [
         // Pure logic with no UI, so it can be unit tested.

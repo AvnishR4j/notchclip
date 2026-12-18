@@ -7,13 +7,15 @@ cd "$ROOT"
 
 APP="build/NotchClip.app"
 
-swift build -c release --arch arm64
-BIN="$(swift build -c release --arch arm64 --show-bin-path)/NotchClip"
+# Universal: Apple silicon and Intel.
+swift build -c release --arch arm64 --arch x86_64
+BIN="$(swift build -c release --arch arm64 --arch x86_64 --show-bin-path)/NotchClip"
 
 rm -rf "$APP"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp "$BIN" "$APP/Contents/MacOS/NotchClip"
 cp Resources/Info.plist "$APP/Contents/Info.plist"
+if [ -f Resources/AppIcon.icns ]; then cp Resources/AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"; fi
 
 # Ad-hoc signature for local runs. Proper signing needs Xcode and a Developer ID.
 codesign --force --sign - --entitlements Resources/NotchClip.entitlements "$APP"

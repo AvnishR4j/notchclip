@@ -272,9 +272,21 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         settingsItem.target = self
         menu.addItem(settingsItem)
         menu.addItem(.separator())
+        let about = NSMenuItem(title: "About NotchClip", action: #selector(showAbout), keyEquivalent: "")
+        about.target = self
+        menu.addItem(about)
         menu.addItem(NSMenuItem(title: "Quit NotchClip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         item.menu = menu
         statusItem = item
+    }
+
+    @objc private func showAbout() {
+        let credits = NSAttributedString(
+            string: "Made by Avnish Raj\nFree. Private: no internet access, everything stays on your Mac.",
+            attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor,
+                         .paragraphStyle: { let p = NSMutableParagraphStyle(); p.alignment = .center; return p }()])
+        NSApp.activate()
+        NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
     }
 
     @objc private func showSettings() {
