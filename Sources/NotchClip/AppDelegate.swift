@@ -152,9 +152,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             screenshots?.askWhereScreenshotsGo()
             settings.screenshotsPromptShown = true
         }
-        if !settings.pasteInfoShown, clipboard?.accessBehavior != .alwaysAllow {
+        if !settings.pasteInfoShown, let behavior = clipboard?.accessBehavior,
+           PasteAccessWindowController.shouldShow(for: behavior) {
             settings.pasteInfoShown = true
-            pasteAccess.show()
+            pasteAccess.show(behavior: behavior)
         }
     }
 

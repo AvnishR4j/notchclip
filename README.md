@@ -12,7 +12,7 @@ A macOS menu bar app that keeps your clipboard and screenshot history in a black
 - Things that look like passwords or card numbers are masked until you hover. Items that password managers mark as private are never saved.
 - The menu bar icon has Show History, Settings… and Quit.
 
-On first launch NotchClip asks where your screenshots go. Choose Clipboard if macOS copies them to the clipboard: they are then saved as Screenshots (recognised by the "Screenshot" marker macOS puts in them) with searchable text, and no folder is needed. Choose A Folder if they're saved as files. It also explains how to allow clipboard access: System Settings › Privacy & Security › Paste from Other Apps › NotchClip › Allow.
+On first launch NotchClip asks where your screenshots go. Choose Clipboard if macOS copies them to the clipboard: they are then saved as Screenshots (recognised by the "Screenshot" marker macOS puts in them) with searchable text, and no folder is needed. Choose A Folder if they're saved as files. If macOS shows a paste prompt for NotchClip, choose Allow Paste. NotchClip only shows its clipboard-access guide when macOS asks each time or has blocked it.
 
 ## Build and run
 
@@ -38,6 +38,8 @@ Unit tests for the history rules, duplicate handling, auto-clear, search and sen
 ```
 
 Runs clipboard capture against a private pasteboard and a throwaway folder (your real clipboard and history are not touched), plus screenshot watching, thumbnails and text recognition.
+
+`build/NotchClip.app/Contents/MacOS/NotchClip --diagnostics` prints the clipboard access state and how many items history holds (no contents).
 
 `.build/release/NotchClip --render-preview <folder>` draws the island and panel with sample data into PNG files.
 

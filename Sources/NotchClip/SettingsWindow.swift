@@ -134,8 +134,15 @@ private struct SettingsView: View {
                 LabeledContent("Clipboard access") {
                     HStack {
                         Text(accessText).foregroundStyle(.secondary)
-                        Button("Open Privacy Settings") { PasteAccessWindowController.openPrivacySettings() }
+                        if pasteAccess() == .alwaysDeny {
+                            Button("Open Privacy & Security") { PasteAccessWindowController.openPrivacySettings() }
+                        }
                     }
+                }
+                if pasteAccess() == .ask || pasteAccess() == .default {
+                    Text("If macOS shows a paste prompt for NotchClip, choose Allow Paste.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 
@@ -154,8 +161,8 @@ private struct SettingsView: View {
         switch pasteAccess() {
         case .alwaysAllow: "Allowed"
         case .alwaysDeny: "Denied"
-        case .ask: "Asks each time"
-        default: "Not set yet"
+        case .ask: "macOS asks each time"
+        default: "Not asked yet"
         }
     }
 }

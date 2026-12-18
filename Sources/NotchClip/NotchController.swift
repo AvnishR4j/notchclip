@@ -84,7 +84,8 @@ final class NotchController {
 
         if let local = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .keyDown], handler: { [weak self] event in
             let isKey = event.type == .keyDown
-            let keyCode = event.keyCode
+            // keyCode exists only on key events; reading it from a mouse event throws.
+            let keyCode: UInt16 = isKey ? event.keyCode : 0
             let swallow: Bool = MainActor.assumeIsolated {
                 guard let self else { return false }
                 if isKey {

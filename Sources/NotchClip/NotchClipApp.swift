@@ -10,6 +10,20 @@ enum NotchClipMain {
         if let index = CommandLine.arguments.firstIndex(of: "--render-preview"), index + 1 < CommandLine.arguments.count {
             exit(PreviewRenderer.run(outputFolder: CommandLine.arguments[index + 1]))
         }
+        if CommandLine.arguments.contains("--diagnostics") {
+            // Read-only: clipboard access state and how many items history holds (no contents).
+            let behavior = NSPasteboard.general.accessBehavior
+            let names: [NSPasteboard.AccessBehavior: String] = [.default: "default", .ask: "ask", .alwaysAllow: "alwaysAllow", .alwaysDeny: "alwaysDeny"]
+            print("accessBehavior: \(names[behavior] ?? "unknown") (\(behavior.rawValue))")
+            let store = HistoryStore(settings: AppSettings.shared)
+            store.load()
+            var counts: [String: Int] = [:]
+            for item in store.items { counts[item.kind.rawValue, default: 0] += 1 }
+            print("history items: \(store.items.count) \(counts.sorted { $0.key < $1.key })")
+            if let newest = store.items.first { print("newest item: \(newest.kind.rawValue), \(Int(Date().timeIntervalSince(newest.date))) s ago") }
+            print("screenshots go to: \(AppSettings.shared.screenshotDestination.rawValue)")
+            exit(0)
+        }
         if CommandLine.arguments.contains("--test-login-item") {
             // Diagnostics: try to register as a login item, report, then undo it.
             let service = SMAppService.mainApp

@@ -1,4 +1,5 @@
 import AppKit
+import SwiftUI
 import ImageIO
 import NotchClipCore
 
@@ -200,6 +201,25 @@ enum SelfTest {
         }
         check(store.items.filter { HistoryLogic.matches($0, query: "lemon", filter: .images) }.count == 1,
               "copied picture found by its text")
+
+        // The panel's event monitors must handle mouse moves and key presses without throwing
+        // (reading keyCode from a mouse event raises an exception and used to crash the app).
+        do {
+            let controller = NotchController { _ in AnyView(EmptyView()) }
+            let window = NSApp.windows.first?.windowNumber ?? 0
+            let move = NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 10, y: 10), modifierFlags: [], timestamp: 0,
+                                          windowNumber: window, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!
+            let key = NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [], timestamp: 0, windowNumber: window,
+                                       context: nil, characters: "a", charactersIgnoringModifiers: "a", isARepeat: false, keyCode: 0)!
+            NSApp.postEvent(move, atStart: false)
+            NSApp.postEvent(key, atStart: false)
+            let until = Date().addingTimeInterval(0.5)
+            while let event = NSApp.nextEvent(matching: .any, until: until, inMode: .default, dequeue: true) {
+                NSApp.sendEvent(event)
+            }
+            check(true, "panel event monitors handle mouse and key events")
+            controller.close()
+        }
 
         print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
         return failures == 0 ? 0 : 1
