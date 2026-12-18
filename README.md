@@ -1,20 +1,56 @@
 # NotchClip
 
-A small macOS menu bar app that will keep your clipboard and screenshot history in a panel around the MacBook notch. Everything stays on your Mac: no network code, sandboxed, built only with Apple frameworks.
+A macOS menu bar app that keeps your clipboard and screenshot history in a black panel that grows out of the MacBook notch. Everything stays on your Mac: sandboxed, no network access, built only with Apple frameworks and no third-party code.
 
-Status: Milestone 1 (project setup). The app launches with a menu bar icon and a Quit item; the features are placeholders.
+## Using it
 
-## Build
+- Move the pointer onto the notch: after a moment the panel opens. Move away and it closes. Escape closes it too.
+- Click a card to copy it back to the clipboard. Drag a card into another app to drop it there.
+- Hover a card for its buttons: copy, pin, show in Finder (images, screenshots, files) and delete.
+- Search finds text, links, file names, the app it came from, and words inside images and screenshots.
+- The chips filter by Text, Links, Images, Screenshots or Files. The × clears everything that isn't pinned, with 5 seconds to Undo.
+- Things that look like passwords or card numbers are masked until you hover. Items that password managers mark as private are never saved.
+- The menu bar icon has Show History, Settings… and Quit.
 
-Needs macOS 26 or later and Swift 6 (Command Line Tools are enough for now).
+On first launch NotchClip asks for your screenshots folder (it suggests Documents) and explains how to allow clipboard access: System Settings › Privacy & Security › Paste from Other Apps › NotchClip › Allow.
+
+## Build and run
+
+Needs macOS 26 or later and Swift 6. The Command Line Tools are enough.
 
 ```bash
 scripts/build-app.sh
 open build/NotchClip.app
 ```
 
-The script builds with Swift Package Manager, assembles `build/NotchClip.app` and signs it ad hoc with `Resources/NotchClip.entitlements`.
+The script builds a release binary with Swift Package Manager, assembles `build/NotchClip.app` and signs it ad hoc with `Resources/NotchClip.entitlements` (app sandbox, read-only access to folders you choose, and bookmarks to keep that access; no network).
 
-## Later
+## Tests
 
-Xcode will be needed for proper signing (a real Developer ID, notarization) and distribution. The `Sources`, `Resources` layout is meant to move straight into an Xcode project.
+```bash
+scripts/test.sh
+```
+
+Unit tests for the history rules, duplicate handling, auto-clear, search and sensitive-text detection (Swift Testing).
+
+```bash
+.build/release/NotchClip --self-test
+```
+
+Runs clipboard capture against a private pasteboard and a throwaway folder (your real clipboard and history are not touched), plus screenshot watching, thumbnails and text recognition.
+
+`.build/release/NotchClip --render-preview <folder>` draws the island and panel with sample data into PNG files.
+
+## Layout
+
+- `Sources/NotchClipCore`: pure logic (items, filters, history rules, sensitive detection), unit tested.
+- `Sources/NotchClip`: the app (AppKit panel, SwiftUI views, watchers, storage, settings).
+- `Resources`: Info.plist and entitlements.
+
+History is stored as JSON in the app's container (`~/Library/Containers/com.avnishraj.notchclip`), with copied images saved as PNG files beside it.
+
+## Notes
+
+- SwiftData isn't usable with only the Command Line Tools (its macro plugin ships with Xcode), so history is a JSON file instead.
+- For the same reason the views use `State(initialValue:)` instead of the `@State` attribute.
+- Xcode will be needed for proper signing with a Developer ID, notarization and distribution. The ad-hoc signature changes with each build, so after rebuilding macOS may ask again for clipboard access and the screenshots folder.
