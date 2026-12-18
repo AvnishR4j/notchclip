@@ -21,6 +21,8 @@ final class NotchController {
     static let closeGrace: TimeInterval = 0.3
 
     var onClose: (() -> Void)?
+    /// Keys pressed while the panel is open: (key code, characters, modifiers). Return true if handled.
+    var keyHandler: ((UInt16, String, NSEvent.ModifierFlags) -> Bool)?
 
     init(content: @escaping (NotchModel) -> AnyView) {
         self.makeContent = content
@@ -84,12 +86,17 @@ final class NotchController {
 
         if let local = NSEvent.addLocalMonitorForEvents(matching: [.mouseMoved, .keyDown], handler: { [weak self] event in
             let isKey = event.type == .keyDown
-            // keyCode exists only on key events; reading it from a mouse event throws.
+            // keyCode and characters exist only on key events; reading them from a mouse event throws.
             let keyCode: UInt16 = isKey ? event.keyCode : 0
+            let characters = isKey ? (event.characters ?? "") : ""
+            let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+            let inPanel = event.window is NotchPanel
             let swallow: Bool = MainActor.assumeIsolated {
                 guard let self else { return false }
                 if isKey {
-                    if keyCode == 53, self.model.isOpen { // Escape
+                    guard inPanel, self.model.isOpen else { return false }
+                    if self.keyHandler?(keyCode, characters, flags) == true { return true }
+                    if keyCode == 53 { // Escape
                         self.close()
                         return true
                     }
@@ -174,6 +181,8 @@ final class NotchController {
         model.isOpen = true
         panel?.ignoresMouseEvents = false
         panel?.orderFrontRegardless()
+        // Take keyboard focus (without activating the app) so arrows, Return and typing work.
+        panel?.makeKey()
         // While open, check the pointer a few times a second in case events are missed.
         let timer = Timer(timeInterval: 0.1, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.pointerMoved() }
@@ -193,8 +202,6 @@ final class NotchController {
         trackTimer = nil
         guard model.isOpen else { return }
         model.isOpen = false
-        model.copiedID = nil
-        if model.toast == .copied { model.toast = nil }
         sticky = false
         if let panel {
             panel.ignoresMouseEvents = true

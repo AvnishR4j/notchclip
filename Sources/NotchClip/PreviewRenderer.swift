@@ -82,14 +82,30 @@ enum PreviewRenderer {
         render("closed.png")
         model.isOpen = true
         render("open.png")
-        model.toast = .cleared(count: 6)
-        render("toast.png")
-        model.toast = nil
+        model.selectedID = store.items.first { !$0.pinned }?.id
+        model.pendingUndoCount = 6
+        render("selected-undo.png")
+        model.selectedID = nil
+        model.pendingUndoCount = nil
+        model.searchActive = true
+        model.query = "apple"
+        render("search.png")
+        model.searchActive = false
+        model.query = ""
+        model.filterRowOpen = true
+        model.filter = .links
+        render("filters.png")
+        model.filterRowOpen = false
+        model.filter = .all
         for item in store.items where item.pinned { store.togglePin(item.id) }
         render("open-no-pins.png")
-        model.toast = nil
         model.filter = .screenshots
         model.query = "nothing-matches"
+        render("no-match.png")
+        model.filter = .all
+        model.query = ""
+        let removed = store.clearUnpinned()
+        store.purgeFiles(of: removed)
         render("empty.png")
         window.orderOut(nil)
         return 0

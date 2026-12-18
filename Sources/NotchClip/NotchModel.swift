@@ -10,52 +10,76 @@ final class NotchModel {
     var isOpen = false
     var pulse = false
     var hiddenForFullscreen = false
-    var query = ""
-    var filter: ClipFilter = .all
-    var toast: Toast?
-    var copiedID: UUID?
 
-    enum Toast: Equatable {
-        case copied
-        case cleared(count: Int)
-    }
+    /// Search appears only on demand: typing, or the magnifier in the left ear.
+    var searchActive = false
+    var query = ""
+    /// The icon filter row, shown from the right ear.
+    var filterRowOpen = false
+    var filter: ClipFilter = .all
+    /// Keyboard selection (arrow keys).
+    var selectedID: UUID?
+    var copiedID: UUID?
+    /// Number of items in a clear that can still be undone.
+    var pendingUndoCount: Int?
 
     /// The history the panel shows; its contents decide how tall the open panel is.
     @ObservationIgnored weak var store: HistoryStore?
 
-    // Compact layout, in points.
-    static let topBarHeight: CGFloat = 26
-    static let pinnedRowHeight: CGFloat = 28
+    // Layout, in points.
     static let cardSize = CGSize(width: 112, height: 104)
+    static let pinnedRowHeight: CGFloat = 26
+    static let searchLineHeight: CGFloat = 20
+    static let filterRowHeight: CGFloat = 24
     static let emptyHeight: CGFloat = 64
-    static let rowSpacing: CGFloat = 8
-    static let topPadding: CGFloat = 4
-    static let bottomPadding: CGFloat = 10
+    static let rowSpacing: CGFloat = 10
+    static let topPadding: CGFloat = 2
+    static let bottomPadding: CGFloat = 12
     static let sidePadding: CGFloat = 12
     /// Room around the island inside the panel for its shadow.
-    static let margin: CGFloat = 24
+    static let margin: CGFloat = 30
 
     /// About a third of the screen width, at most 520 pt.
     var openWidth: CGFloat { min(520, max(400, (geometry.screenFrame.width * 0.36).rounded())) }
 
-    /// Height of the content below the notch: it hugs what's actually shown.
-    var contentHeight: CGFloat {
+    /// What the panel shows, pinned first, in display order.
+    var visibleItems: [ClipItem] {
         let visible = (store?.items ?? []).filter { HistoryLogic.matches($0, query: query, filter: filter) }
-        return Self.contentHeight(hasPinned: visible.contains(where: \.pinned), hasRecent: visible.contains { !$0.pinned })
+        return visible.filter(\.pinned) + visible.filter { !$0.pinned }
     }
 
-    static func contentHeight(hasPinned: Bool, hasRecent: Bool) -> CGFloat {
-        topPadding + topBarHeight + rowSpacing
-            + (hasPinned ? pinnedRowHeight + rowSpacing : 0)
-            + (hasRecent ? cardSize.height : emptyHeight)
-            + bottomPadding
+    /// Height of the content below the notch strip: it hugs what's actually shown.
+    var contentHeight: CGFloat {
+        let visible = visibleItems
+        return Self.contentHeight(search: searchActive, filters: filterRowOpen,
+                                  hasPinned: visible.contains(where: \.pinned), hasRecent: visible.contains { !$0.pinned })
+    }
+
+    static func contentHeight(search: Bool, filters: Bool, hasPinned: Bool, hasRecent: Bool) -> CGFloat {
+        var rows: [CGFloat] = []
+        if search { rows.append(searchLineHeight) }
+        if filters { rows.append(filterRowHeight) }
+        if hasPinned { rows.append(pinnedRowHeight) }
+        rows.append(hasRecent ? cardSize.height : emptyHeight)
+        return topPadding + rows.reduce(0, +) + CGFloat(rows.count - 1) * rowSpacing + bottomPadding
     }
 
     var openHeight: CGFloat { geometry.notchHeight + contentHeight }
     /// The tallest the panel can get, used to size its window.
-    var maxOpenHeight: CGFloat { geometry.notchHeight + Self.contentHeight(hasPinned: true, hasRecent: true) }
+    var maxOpenHeight: CGFloat {
+        geometry.notchHeight + Self.contentHeight(search: true, filters: true, hasPinned: true, hasRecent: true)
+    }
 
     /// The closed island is a few points wider than the notch so its edges are hidden.
     var closedWidth: CGFloat { geometry.hasNotch ? geometry.notchWidth + 8 : geometry.notchWidth }
     var closedHeight: CGFloat { geometry.hasNotch ? geometry.notchHeight : 26 }
+
+    /// Clears the transient state when the panel closes.
+    func resetTransientState() {
+        searchActive = false
+        query = ""
+        filterRowOpen = false
+        selectedID = nil
+        copiedID = nil
+    }
 }

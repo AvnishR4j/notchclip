@@ -30,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         notch.model.store = store
         notch.onClose = { [weak self] in self?.panelDidClose() }
+        notch.keyHandler = { [weak self] code, characters, flags in
+            self?.handleKey(code: code, characters: characters, flags: flags) ?? false
+        }
         self.notch = notch
         let ocr = OCRWorker(store: store)
         self.ocr = ocr
@@ -110,7 +113,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let removed = store.clearUnpinned()
         guard !removed.isEmpty else { return }
         pendingClear = removed
-        notch?.model.toast = .cleared(count: removed.count)
+        notch?.model.pendingUndoCount = removed.count
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated { self?.finishPendingClear() }
         }
@@ -123,7 +126,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         clearWork = nil
         store.restore(pendingClear)
         pendingClear = []
-        notch?.model.toast = nil
+        notch?.model.pendingUndoCount = nil
     }
 
     private func finishPendingClear() {
@@ -133,12 +136,101 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             store.purgeFiles(of: pendingClear)
             pendingClear = []
         }
-        if case .cleared = notch?.model.toast { notch?.model.toast = nil }
+        notch?.model.pendingUndoCount = nil
+    }
+
+    // MARK: Keyboard
+
+    /// Arrows move the selection, Return copies, ⌘⌫ deletes, typing searches, Esc backs out.
+    private func handleKey(code: UInt16, characters: String, flags: NSEvent.ModifierFlags) -> Bool {
+        guard let model = notch?.model, model.isOpen else { return false }
+        let command = flags.contains(.command)
+        switch code {
+        case 53: // Escape: clear search, then hide filters; returning false lets the panel close.
+            if model.searchActive {
+                model.query = ""
+                model.searchActive = false
+                return true
+            }
+            if model.filterRowOpen {
+                model.filterRowOpen = false
+                return true
+            }
+            return false
+        case 123, 126: // left, up
+            moveSelection(by: -1)
+            return true
+        case 124, 125: // right, down
+            moveSelection(by: 1)
+            return true
+        case 36, 76: // Return, Enter
+            if let item = selectedOrFirst() { copy(item) }
+            return true
+        case 51, 117: // Delete, Forward Delete
+            if command {
+                if let id = model.selectedID, let item = store.item(id) {
+                    moveSelection(by: 1)
+                    if model.selectedID == id { model.selectedID = nil }
+                    store.remove(item.id)
+                }
+                return true
+            }
+            if model.searchActive {
+                if !model.query.isEmpty { model.query.removeLast() }
+                model.selectedID = nil
+                return true
+            }
+            return false
+        default:
+            break
+        }
+        if command {
+            switch characters.lowercased() {
+            case "f":
+                model.searchActive = true
+                return true
+            case "v":
+                // Paste into the search line.
+                if let text = NSPasteboard.general.string(forType: .string) {
+                    model.searchActive = true
+                    model.query += text.replacingOccurrences(of: "\n", with: " ")
+                    model.selectedID = nil
+                }
+                return true
+            default:
+                return false
+            }
+        }
+        guard !flags.contains(.control) else { return false }
+        let typed = characters.filter { ch in
+            ch.unicodeScalars.allSatisfy { $0.value >= 0x20 && $0.value != 0x7F && !(0xF700...0xF8FF).contains($0.value) }
+        }
+        guard !typed.isEmpty else { return false }
+        if model.query.isEmpty && typed.allSatisfy(\.isWhitespace) { return true }
+        model.searchActive = true
+        model.query += typed
+        model.selectedID = nil
+        return true
+    }
+
+    private func moveSelection(by step: Int) {
+        guard let model = notch?.model else { return }
+        let items = model.visibleItems
+        guard !items.isEmpty else { return }
+        let current = model.selectedID.flatMap { id in items.firstIndex { $0.id == id } }
+        let next = current.map { min(max($0 + step, 0), items.count - 1) } ?? (step > 0 ? 0 : items.count - 1)
+        model.selectedID = items[next].id
+    }
+
+    private func selectedOrFirst() -> ClipItem? {
+        guard let model = notch?.model else { return nil }
+        if let id = model.selectedID, let item = store.item(id) { return item }
+        return model.visibleItems.first
     }
 
     private func panelDidClose() {
         closeAfterCopy?.cancel()
-        notch?.model.query = ""
+        notch?.model.resetTransientState()
         // Let the closing animation finish before dropping thumbnails.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
             MainActor.assumeIsolated {
