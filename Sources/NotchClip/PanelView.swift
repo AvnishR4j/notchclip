@@ -13,7 +13,7 @@ struct PanelView: View {
     /// The preview renderer can't draw AppKit-backed scroll views, so it lays rows out flat.
     var staticLayout = false
 
-    static let cardSize = CGSize(width: 148, height: 156)
+    static var cardSize: CGSize { NotchModel.cardSize }
 
     var body: some View {
         let visible = store.items.filter { HistoryLogic.matches($0, query: model.query, filter: model.filter) }
@@ -21,12 +21,12 @@ struct PanelView: View {
         let recent = visible.filter { !$0.pinned }
         let filtering = !model.query.isEmpty || model.filter != .all
 
-        VStack(alignment: .leading, spacing: 10) {
+        VStack(alignment: .leading, spacing: NotchModel.rowSpacing) {
             TopBar(model: model, canClear: store.items.contains { !$0.pinned }, clear: actions.clearAll)
 
             if !pinned.isEmpty {
-                horizontalRow(height: 40) {
-                    HStack(spacing: 8) {
+                horizontalRow(height: NotchModel.pinnedRowHeight) {
+                    HStack(spacing: 6) {
                         ForEach(pinned) { item in
                             PinnedChip(item: item, actions: actions, copied: model.copiedID == item.id)
                         }
@@ -39,7 +39,7 @@ struct PanelView: View {
                 EmptyState(filtering: filtering, hasPinned: !pinned.isEmpty)
             } else {
                 horizontalRow(height: Self.cardSize.height) {
-                    LazyHStack(spacing: 10) {
+                    LazyHStack(spacing: 8) {
                         ForEach(recent) { item in
                             CardView(item: item, actions: actions, copied: model.copiedID == item.id)
                         }
@@ -47,15 +47,15 @@ struct PanelView: View {
                     .padding(.horizontal, 1)
                 }
             }
-            Spacer(minLength: 0)
         }
-        .padding(.horizontal, 14)
-        .padding(.top, 6)
-        .padding(.bottom, 12)
+        .padding(.horizontal, NotchModel.sidePadding)
+        .padding(.top, NotchModel.topPadding)
+        .padding(.bottom, NotchModel.bottomPadding)
+        .frame(maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .bottom) {
             if let toast = model.toast {
                 ToastView(toast: toast, undo: actions.undoClear)
-                    .padding(.bottom, 10)
+                    .padding(.bottom, 6)
                     .transition(.move(edge: .bottom).combined(with: .opacity))
             }
         }
@@ -70,7 +70,7 @@ extension PanelView {
         if staticLayout {
             content()
                 .fixedSize()
-                .frame(width: NotchModel.openWidth - 28, height: height, alignment: .leading)
+                .frame(width: model.openWidth - NotchModel.sidePadding * 2, height: height, alignment: .leading)
                 .clipped()
         } else {
             ScrollView(.horizontal, showsIndicators: false) {
@@ -93,11 +93,11 @@ private struct TopBar: View {
         HStack(spacing: 8) {
             HStack(spacing: 6) {
                 Image(systemName: "magnifyingglass")
-                    .font(.system(size: 11, weight: .semibold))
+                    .font(.system(size: 10, weight: .semibold))
                     .foregroundStyle(.white.opacity(0.5))
                 TextField("Search", text: $model.query)
                     .textFieldStyle(.plain)
-                    .font(.system(size: 12))
+                    .font(.system(size: 11))
                     .foregroundStyle(.white)
                     .focused($searchFocused)
                 if !model.query.isEmpty {
@@ -111,33 +111,34 @@ private struct TopBar: View {
                     .buttonStyle(.plain)
                 }
             }
-            .padding(.horizontal, 10)
-            .frame(width: 184, height: 28)
+            .padding(.horizontal, 8)
+            .frame(width: 150, height: NotchModel.topBarHeight)
             .background(Color.white.opacity(searchFocused ? 0.13 : 0.08), in: Capsule())
             .overlay(Capsule().strokeBorder(Color.white.opacity(searchFocused ? 0.18 : 0), lineWidth: 1))
 
-            HStack(spacing: 5) {
-                ForEach(ClipFilter.allCases) { filter in
-                    FilterChip(title: filter.title, selected: model.filter == filter) {
-                        model.filter = filter
+            ScrollView(.horizontal, showsIndicators: false) {
+                HStack(spacing: 4) {
+                    ForEach(ClipFilter.allCases) { filter in
+                        FilterChip(title: filter.title, selected: model.filter == filter) {
+                            model.filter = filter
+                        }
                     }
                 }
             }
-
-            Spacer(minLength: 0)
+            .frame(maxWidth: .infinity)
 
             Button(action: clear) {
                 Image(systemName: "xmark")
-                    .font(.system(size: 10, weight: .bold))
+                    .font(.system(size: 9, weight: .bold))
                     .foregroundStyle(.white.opacity(canClear ? 0.8 : 0.3))
-                    .frame(width: 26, height: 26)
+                    .frame(width: 22, height: 22)
                     .background(Color.white.opacity(0.08), in: Circle())
             }
             .buttonStyle(.plain)
             .disabled(!canClear)
             .help("Clear unpinned items")
         }
-        .frame(height: 30)
+        .frame(height: NotchModel.topBarHeight)
     }
 }
 
@@ -151,9 +152,9 @@ private struct FilterChip: View {
     var body: some View {
         Button(action: action) {
             Text(title)
-                .font(.system(size: 11, weight: .medium))
-                .padding(.horizontal, 10)
-                .frame(height: 24)
+                .font(.system(size: 10.5, weight: .medium))
+                .padding(.horizontal, 8)
+                .frame(height: 22)
                 .foregroundStyle(selected ? Color.black : Color.white.opacity(hovering ? 0.95 : 0.7))
                 .background(selected ? Color.white.opacity(0.92) : Color.white.opacity(hovering ? 0.12 : 0.06), in: Capsule())
         }
@@ -173,15 +174,15 @@ struct CardView: View {
     private var hovering: Bool { hoverState.wrappedValue }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 7) {
+        VStack(alignment: .leading, spacing: 5) {
             Group {
                 if item.isSensitive && !hovering {
                     // Hidden until hover: show dots, not the real text, so nothing leaks.
-                    Text(String(repeating: "•", count: 10))
-                        .font(.system(size: 14, weight: .bold))
+                    Text(String(repeating: "•", count: 8))
+                        .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(.white.opacity(0.7))
-                        .blur(radius: 2.5)
-                        .padding(.top, 22)
+                        .blur(radius: 2)
+                        .padding(.top, 16)
                 } else {
                     CardContent(item: item)
                 }
@@ -190,14 +191,14 @@ struct CardView: View {
             .clipped()
             CardFooter(item: item)
         }
-        .padding(item.kind == .image || item.kind == .screenshot ? 6 : 10)
+        .padding(item.kind == .image || item.kind == .screenshot ? 5 : 8)
         .frame(width: PanelView.cardSize.width, height: PanelView.cardSize.height)
         .background(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .fill(Color.white.opacity(hovering ? 0.12 : 0.065))
         )
         .overlay(
-            RoundedRectangle(cornerRadius: 14, style: .continuous)
+            RoundedRectangle(cornerRadius: 12, style: .continuous)
                 .strokeBorder(Color.white.opacity(hovering ? 0.16 : 0.07), lineWidth: 1)
         )
         .overlay(alignment: .topLeading) {
@@ -220,8 +221,8 @@ struct CardView: View {
         .overlay {
             if copied { CopiedBadge() }
         }
-        .contentShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
-        .scaleEffect(hovering ? 1.02 : 1)
+        .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .scaleEffect(hovering ? 1.03 : 1)
         .onHover { hoverState.wrappedValue = $0 }
         .onTapGesture { actions.copy(item) }
         .onDrag { actions.dragProvider(item) }
@@ -237,41 +238,44 @@ private struct CardContent: View {
         switch item.kind {
         case .text:
             Text(item.text ?? "")
-                .font(.system(size: 11.5))
+                .font(.system(size: 11))
                 .foregroundStyle(.white.opacity(0.9))
-                .lineLimit(7)
+                .lineLimit(4)
                 .multilineTextAlignment(.leading)
         case .link:
-            VStack(alignment: .leading, spacing: 6) {
-                HStack(spacing: 5) {
+            VStack(alignment: .leading, spacing: 4) {
+                HStack(spacing: 4) {
                     Image(systemName: "link")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(Color.accentColor)
+                        .font(.system(size: 9, weight: .bold))
+                        .foregroundStyle(Color(nsColor: .systemBlue))
                     Text(item.linkHost ?? "Link")
-                        .font(.system(size: 12, weight: .semibold))
+                        .font(.system(size: 11, weight: .semibold))
                         .foregroundStyle(.white)
                         .lineLimit(1)
                 }
                 Text(item.text ?? "")
-                    .font(.system(size: 10.5))
+                    .font(.system(size: 9.5))
                     .foregroundStyle(.white.opacity(0.55))
-                    .lineLimit(5)
+                    .lineLimit(3)
             }
         case .image, .screenshot:
-            ThumbnailView(path: item.filePath, fill: item.kind == .image)
-                .clipShape(RoundedRectangle(cornerRadius: 9, style: .continuous))
+            // A fixed 16:10 box, filled edge to edge.
+            ThumbnailView(path: item.filePath, fill: true)
+                .aspectRatio(16 / 10, contentMode: .fit)
+                .frame(maxWidth: .infinity)
+                .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         case .file:
             VStack(alignment: .leading, spacing: 8) {
                 if let path = item.filePath {
                     Image(nsImage: IconCache.file(path))
                         .resizable()
                         .interpolation(.high)
-                        .frame(width: 46, height: 46)
+                        .frame(width: 34, height: 34)
                 }
                 Text(item.fileName ?? "File")
-                    .font(.system(size: 11.5, weight: .medium))
+                    .font(.system(size: 10.5, weight: .medium))
                     .foregroundStyle(.white.opacity(0.9))
-                    .lineLimit(3)
+                    .lineLimit(2)
             }
         }
     }
@@ -285,15 +289,15 @@ private struct CardFooter: View {
             if let icon = IconCache.app(item.sourceBundleID) {
                 Image(nsImage: icon)
                     .resizable()
-                    .frame(width: 14, height: 14)
+                    .frame(width: 12, height: 12)
             } else {
                 Image(systemName: item.kind.symbolName)
                     .font(.system(size: 9))
                     .foregroundStyle(.white.opacity(0.45))
-                    .frame(width: 14, height: 14)
+                    .frame(width: 12, height: 12)
             }
             Text(RelativeTime.string(for: item.date))
-                .font(.system(size: 10))
+                .font(.system(size: 9))
                 .foregroundStyle(.white.opacity(0.45))
                 .lineLimit(1)
             Spacer(minLength: 0)
@@ -321,8 +325,8 @@ private struct CardActions: View {
             }
             ActionButton(symbol: "trash", help: "Delete") { actions.delete(item) }
         }
-        .padding(3)
-        .background(.black.opacity(0.72), in: Capsule())
+        .padding(2)
+        .background(.black.opacity(0.75), in: Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.1), lineWidth: 1))
     }
 }
@@ -337,9 +341,9 @@ private struct ActionButton: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: symbol)
-                .font(.system(size: 10, weight: .semibold))
+                .font(.system(size: 8.5, weight: .semibold))
                 .foregroundStyle(.white.opacity(hovering ? 1 : 0.75))
-                .frame(width: 22, height: 20)
+                .frame(width: 17, height: 16)
                 .background(Color.white.opacity(hovering ? 0.15 : 0), in: Capsule())
         }
         .buttonStyle(.plain)
@@ -355,10 +359,10 @@ private struct CopiedBadge: View {
                 .fill(Color.black.opacity(0.6))
             VStack(spacing: 6) {
                 Image(systemName: "checkmark.circle.fill")
-                    .font(.system(size: 26))
+                    .font(.system(size: 20))
                     .foregroundStyle(.green)
                 Text("Copied")
-                    .font(.system(size: 12, weight: .semibold))
+                    .font(.system(size: 11, weight: .semibold))
                     .foregroundStyle(.white)
             }
         }
@@ -405,12 +409,12 @@ private struct PinnedChip: View {
     private var hovering: Bool { hoverState.wrappedValue }
 
     var body: some View {
-        HStack(spacing: 7) {
+        HStack(spacing: 6) {
             leading
-                .frame(width: 26, height: 26)
-                .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+                .frame(width: 20, height: 20)
+                .clipShape(RoundedRectangle(cornerRadius: 5, style: .continuous))
             Text(item.isSensitive && !hovering ? String(repeating: "•", count: 8) : title)
-                .font(.system(size: 11.5, weight: .medium))
+                .font(.system(size: 10.5, weight: .medium))
                 .foregroundStyle(.white.opacity(0.9))
                 .lineLimit(1)
             if hovering {
@@ -429,11 +433,11 @@ private struct PinnedChip: View {
                     .foregroundStyle(copied ? .green : .orange.opacity(0.8))
             }
         }
-        .padding(.leading, 6)
-        .padding(.trailing, 10)
-        .frame(maxWidth: 190, minHeight: 38, maxHeight: 38)
-        .background(Color.white.opacity(hovering ? 0.13 : 0.075), in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        .contentShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .padding(.leading, 4)
+        .padding(.trailing, 8)
+        .frame(maxWidth: 160, minHeight: NotchModel.pinnedRowHeight, maxHeight: NotchModel.pinnedRowHeight)
+        .background(Color.white.opacity(hovering ? 0.13 : 0.075), in: RoundedRectangle(cornerRadius: 8, style: .continuous))
+        .contentShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
         .onHover { hoverState.wrappedValue = $0 }
         .onTapGesture { actions.copy(item) }
         .onDrag { actions.dragProvider(item) }
@@ -481,19 +485,19 @@ private struct EmptyState: View {
     let hasPinned: Bool
 
     var body: some View {
-        VStack(spacing: 8) {
+        VStack(spacing: 3) {
             Image(systemName: filtering ? "magnifyingglass" : "doc.on.clipboard")
-                .font(.system(size: 24, weight: .light))
+                .font(.system(size: 16, weight: .light))
                 .foregroundStyle(.white.opacity(0.35))
             Text(filtering ? "No matches" : (hasPinned ? "Nothing new yet" : "Your clipboard history lives here"))
-                .font(.system(size: 13, weight: .semibold))
+                .font(.system(size: 12, weight: .semibold))
                 .foregroundStyle(.white.opacity(0.8))
             Text(filtering ? "Try another word or filter." : "Copy text, links, images or files, or take a screenshot.")
-                .font(.system(size: 11))
+                .font(.system(size: 10.5))
                 .foregroundStyle(.white.opacity(0.45))
         }
         .frame(maxWidth: .infinity)
-        .frame(height: PanelView.cardSize.height)
+        .frame(height: NotchModel.emptyHeight)
     }
 }
 
@@ -516,9 +520,9 @@ private struct ToastView: View {
                     .foregroundStyle(Color(nsColor: .systemBlue))
             }
         }
-        .font(.system(size: 12, weight: .medium))
-        .padding(.horizontal, 14)
-        .frame(height: 30)
+        .font(.system(size: 11, weight: .medium))
+        .padding(.horizontal, 12)
+        .frame(height: 26)
         .background(Color(white: 0.16), in: Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(0.12), lineWidth: 1))
         .shadow(color: .black.opacity(0.5), radius: 10, y: 4)

@@ -52,7 +52,8 @@ enum PreviewRenderer {
 
         let model = NotchModel()
         model.geometry = NotchGeometry.current() ?? .placeholder
-        let size = CGSize(width: NotchModel.openWidth + 28 + NotchModel.margin * 2, height: model.openHeight + NotchModel.margin)
+        model.store = store
+        let size = CGSize(width: model.openWidth + 28 + NotchModel.margin * 2, height: model.maxOpenHeight + NotchModel.margin)
 
         // Draws through a real off-screen window: ImageRenderer can't draw scroll views
         // and dims images, so it doesn't show what the app really looks like.
@@ -83,6 +84,9 @@ enum PreviewRenderer {
         render("open.png")
         model.toast = .cleared(count: 6)
         render("toast.png")
+        model.toast = nil
+        for item in store.items where item.pinned { store.togglePin(item.id) }
+        render("open-no-pins.png")
         model.toast = nil
         model.filter = .screenshots
         model.query = "nothing-matches"

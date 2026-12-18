@@ -20,12 +20,40 @@ final class NotchModel {
         case cleared(count: Int)
     }
 
-    static let openWidth: CGFloat = 720
-    static let contentHeight: CGFloat = 268
+    /// The history the panel shows; its contents decide how tall the open panel is.
+    @ObservationIgnored weak var store: HistoryStore?
+
+    // Compact layout, in points.
+    static let topBarHeight: CGFloat = 26
+    static let pinnedRowHeight: CGFloat = 28
+    static let cardSize = CGSize(width: 112, height: 104)
+    static let emptyHeight: CGFloat = 64
+    static let rowSpacing: CGFloat = 8
+    static let topPadding: CGFloat = 4
+    static let bottomPadding: CGFloat = 10
+    static let sidePadding: CGFloat = 12
     /// Room around the island inside the panel for its shadow.
     static let margin: CGFloat = 24
 
-    var openHeight: CGFloat { geometry.notchHeight + Self.contentHeight }
+    /// About a third of the screen width, at most 520 pt.
+    var openWidth: CGFloat { min(520, max(400, (geometry.screenFrame.width * 0.36).rounded())) }
+
+    /// Height of the content below the notch: it hugs what's actually shown.
+    var contentHeight: CGFloat {
+        let visible = (store?.items ?? []).filter { HistoryLogic.matches($0, query: query, filter: filter) }
+        return Self.contentHeight(hasPinned: visible.contains(where: \.pinned), hasRecent: visible.contains { !$0.pinned })
+    }
+
+    static func contentHeight(hasPinned: Bool, hasRecent: Bool) -> CGFloat {
+        topPadding + topBarHeight + rowSpacing
+            + (hasPinned ? pinnedRowHeight + rowSpacing : 0)
+            + (hasRecent ? cardSize.height : emptyHeight)
+            + bottomPadding
+    }
+
+    var openHeight: CGFloat { geometry.notchHeight + contentHeight }
+    /// The tallest the panel can get, used to size its window.
+    var maxOpenHeight: CGFloat { geometry.notchHeight + Self.contentHeight(hasPinned: true, hasRecent: true) }
 
     /// The closed island is a few points wider than the notch so its edges are hidden.
     var closedWidth: CGFloat { geometry.hasNotch ? geometry.notchWidth + 8 : geometry.notchWidth }

@@ -28,6 +28,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let notch = NotchController { model in
             AnyView(PanelView(model: model, store: store, actions: actions))
         }
+        notch.model.store = store
         notch.onClose = { [weak self] in self?.panelDidClose() }
         self.notch = notch
         let ocr = OCRWorker(store: store)

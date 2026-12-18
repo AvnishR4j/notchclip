@@ -35,8 +35,8 @@ final class NotchController {
     func layout() {
         guard let geometry = NotchGeometry.current() else { return }
         model.geometry = geometry
-        let width = NotchModel.openWidth + 28 + NotchModel.margin * 2
-        let height = model.openHeight + NotchModel.margin
+        let width = model.openWidth + 28 + NotchModel.margin * 2
+        let height = model.maxOpenHeight + NotchModel.margin
         let frame = NSRect(x: geometry.centerX - width / 2, y: geometry.topY - height, width: width, height: height)
 
         if panel == nil {
@@ -65,7 +65,7 @@ final class NotchController {
 
     private var openZone: CGRect {
         let g = model.geometry
-        let width = NotchModel.openWidth + 28
+        let width = model.openWidth + 24
         return CGRect(x: g.centerX - width / 2, y: g.topY - model.openHeight, width: width, height: model.openHeight + 2)
             .insetBy(dx: -6, dy: -6)
     }
