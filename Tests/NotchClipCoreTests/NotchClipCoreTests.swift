@@ -102,3 +102,24 @@ import Testing
         #expect(!HistoryLogic.looksLikeScreenshotName("holiday.png"))
     }
 }
+
+@Suite struct ScreenshotClassifierTests {
+    let now = Date(timeIntervalSince1970: 2_000_000)
+
+    @Test func exifMarker() {
+        #expect(ScreenshotClassifier.isScreenshot(exifUserComment: "Screenshot", frontmostBundleID: "com.apple.Safari", lastScreenshotToolActivity: nil, now: now))
+        #expect(ScreenshotClassifier.isScreenshot(exifUserComment: "Screenshot\0", frontmostBundleID: nil, lastScreenshotToolActivity: nil, now: now))
+        #expect(!ScreenshotClassifier.isScreenshot(exifUserComment: "Holiday", frontmostBundleID: nil, lastScreenshotToolActivity: nil, now: now))
+    }
+
+    @Test func screenshotToolInFront() {
+        #expect(ScreenshotClassifier.isScreenshot(exifUserComment: nil, frontmostBundleID: "com.apple.screencaptureui", lastScreenshotToolActivity: nil, now: now))
+        #expect(!ScreenshotClassifier.isScreenshot(exifUserComment: nil, frontmostBundleID: "com.apple.Preview", lastScreenshotToolActivity: nil, now: now))
+    }
+
+    @Test func recentToolActivity() {
+        #expect(ScreenshotClassifier.isScreenshot(exifUserComment: nil, frontmostBundleID: nil, lastScreenshotToolActivity: now.addingTimeInterval(-3), now: now))
+        #expect(!ScreenshotClassifier.isScreenshot(exifUserComment: nil, frontmostBundleID: nil, lastScreenshotToolActivity: now.addingTimeInterval(-60), now: now))
+        #expect(!ScreenshotClassifier.isScreenshot(exifUserComment: nil, frontmostBundleID: nil, lastScreenshotToolActivity: nil, now: now))
+    }
+}

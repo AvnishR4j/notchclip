@@ -60,7 +60,8 @@ final class SettingsWindowController {
         if window == nil {
             let view = SettingsView(settings: settings, store: store, loginItem: loginItem,
                                     pasteAccess: pasteAccess,
-                                    chooseFolder: { [weak self] in self?.screenshots.chooseFolder() })
+                                    chooseFolder: { [weak self] in self?.screenshots.chooseFolder() },
+                                    setDestination: { [weak self] in self?.screenshots.setDestination($0) })
             let window = NSWindow(contentViewController: NSHostingController(rootView: view))
             window.title = "NotchClip Settings"
             window.styleMask = [.titled, .closable]
@@ -79,6 +80,7 @@ private struct SettingsView: View {
     let loginItem: LoginItem
     let pasteAccess: () -> NSPasteboard.AccessBehavior
     let chooseFolder: () -> Void
+    let setDestination: (ScreenshotDestination) -> Void
 
     var body: some View {
         Form {
@@ -101,14 +103,26 @@ private struct SettingsView: View {
             }
 
             Section("Screenshots") {
-                LabeledContent("Folder") {
-                    HStack {
-                        Text(settings.screenshotsFolderPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "Not chosen")
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                            .truncationMode(.middle)
-                        Button("Choose…", action: chooseFolder)
+                Picker("Screenshots go to", selection: Binding(
+                    get: { settings.screenshotDestination },
+                    set: { setDestination($0) }
+                )) {
+                    ForEach(ScreenshotDestination.allCases) { Text($0.title).tag($0) }
+                }
+                if settings.screenshotDestination == .folder {
+                    LabeledContent("Folder") {
+                        HStack {
+                            Text(settings.screenshotsFolderPath.map { ($0 as NSString).abbreviatingWithTildeInPath } ?? "Not chosen")
+                                .foregroundStyle(.secondary)
+                                .lineLimit(1)
+                                .truncationMode(.middle)
+                            Button("Choose…", action: chooseFolder)
+                        }
                     }
+                } else {
+                    Text("Screenshots copied to the clipboard are saved as Screenshots, and their text is searchable.")
+                        .font(.caption)
+                        .foregroundStyle(.secondary)
                 }
             }
 

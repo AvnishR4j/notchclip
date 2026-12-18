@@ -149,7 +149,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// First launch: ask for the screenshots folder, then explain clipboard access if needed.
     private func runFirstLaunchSteps() {
         if !settings.screenshotsPromptShown, settings.screenshotsFolderPath == nil {
-            screenshots?.chooseFolder()
+            screenshots?.askWhereScreenshotsGo()
             settings.screenshotsPromptShown = true
         }
         if !settings.pasteInfoShown, clipboard?.accessBehavior != .alwaysAllow {

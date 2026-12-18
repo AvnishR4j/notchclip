@@ -1,5 +1,6 @@
 import AppKit
 import CryptoKit
+import ImageIO
 import NotchClipCore
 
 /// Watches the general pasteboard for new copied items and copies history items back.
@@ -10,6 +11,9 @@ final class ClipboardWatcher {
     private var timer: Timer?
     private var lastChangeCount: Int
     private var ownChangeCount = -1
+    /// When the system screenshot tool was last seen running.
+    private var lastScreenshotToolActivity: Date?
+    private var workspaceObservers: [NSObjectProtocol] = []
 
     /// Markers apps such as password managers set on things that shouldn't be kept.
     static let skippedTypes: Set<String> = [
@@ -26,6 +30,37 @@ final class ClipboardWatcher {
         self.store = store
         self.pasteboard = pasteboard
         lastChangeCount = pasteboard.changeCount
+        watchScreenshotTool()
+    }
+
+    /// Notes when the screenshot tool starts or quits, as one sign that a clipboard image is a screenshot.
+    private func watchScreenshotTool() {
+        let center = NSWorkspace.shared.notificationCenter
+        for name in [NSWorkspace.didLaunchApplicationNotification, NSWorkspace.didTerminateApplicationNotification, NSWorkspace.didActivateApplicationNotification] {
+            let token = center.addObserver(forName: name, object: nil, queue: .main) { [weak self] note in
+                let bundleID = (note.userInfo?[NSWorkspace.applicationUserInfoKey] as? NSRunningApplication)?.bundleIdentifier
+                MainActor.assumeIsolated {
+                    if let bundleID, ScreenshotClassifier.screenshotBundleIDs.contains(bundleID) {
+                        self?.lastScreenshotToolActivity = Date()
+                    }
+                }
+            }
+            workspaceObservers.append(token)
+        }
+    }
+
+    private func screenshotToolRunningNow() -> Bool {
+        NSWorkspace.shared.runningApplications.contains { app in
+            app.bundleIdentifier.map { ScreenshotClassifier.screenshotBundleIDs.contains($0) } ?? false
+        }
+    }
+
+    /// The EXIF user comment macOS writes ("Screenshot") into the images it captures.
+    static func exifUserComment(of data: Data) -> String? {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any] else { return nil }
+        return exif[kCGImagePropertyExifUserComment] as? String
     }
 
     func start() {
@@ -69,6 +104,7 @@ final class ClipboardWatcher {
         let isSelf = app?.processIdentifier == ProcessInfo.processInfo.processIdentifier
         let appName = isSelf ? nil : app?.localizedName
         let bundleID = isSelf ? nil : app?.bundleIdentifier
+        if screenshotToolRunningNow() { lastScreenshotToolActivity = Date() }
 
         // Files copied in Finder and elsewhere.
         if types.contains(NSPasteboard.PasteboardType.fileURL.rawValue),
@@ -128,6 +164,11 @@ final class ClipboardWatcher {
         } else {
             return false
         }
+        let screenshot = ScreenshotClassifier.isScreenshot(
+            exifUserComment: Self.exifUserComment(of: raw),
+            frontmostBundleID: bundleID,
+            lastScreenshotToolActivity: lastScreenshotToolActivity
+        )
         let key = "i:" + Self.hash(png)
         let id = UUID()
         var path: String?
@@ -141,8 +182,14 @@ final class ClipboardWatcher {
                 return false
             }
         }
-        store.add(ClipItem(id: id, kind: .image, sourceAppName: appName, sourceBundleID: bundleID,
-                           filePath: path, contentKey: key, ownsFile: true))
+        if screenshot {
+            store.add(ClipItem(id: id, kind: .screenshot, sourceAppName: "Screenshot",
+                               sourceBundleID: "com.apple.screenshot.launcher",
+                               filePath: path, contentKey: key, ownsFile: true))
+        } else {
+            store.add(ClipItem(id: id, kind: .image, sourceAppName: appName, sourceBundleID: bundleID,
+                               filePath: path, contentKey: key, ownsFile: true))
+        }
         return true
     }
 

@@ -13,6 +13,7 @@ final class AppSettings {
     private(set) var historyLimit: Int
     private(set) var autoClear: AutoClearPolicy
     private(set) var screenshotsFolderPath: String?
+    private(set) var screenshotDestination: ScreenshotDestination
 
     static let historyLimitChoices = [100, 250, 500, 1000, 2000]
 
@@ -21,7 +22,16 @@ final class AppSettings {
         let limit = defaults.integer(forKey: Keys.historyLimit)
         historyLimit = limit > 0 ? limit : 500
         autoClear = AutoClearPolicy(rawValue: defaults.string(forKey: Keys.autoClear) ?? "") ?? .off
-        screenshotsFolderPath = defaults.string(forKey: Keys.screenshotsPath)
+        let folderPath = defaults.string(forKey: Keys.screenshotsPath)
+        screenshotsFolderPath = folderPath
+        // Anyone who skipped or never saw the folder question gets Clipboard.
+        screenshotDestination = ScreenshotDestination(rawValue: defaults.string(forKey: Keys.screenshotDestination) ?? "")
+            ?? (folderPath == nil ? .clipboard : .folder)
+    }
+
+    func setScreenshotDestination(_ value: ScreenshotDestination) {
+        screenshotDestination = value
+        defaults.set(value.rawValue, forKey: Keys.screenshotDestination)
     }
 
     func setHistoryLimit(_ value: Int) {
@@ -95,5 +105,6 @@ final class AppSettings {
         static let screenshotsPath = "screenshotsPath"
         static let screenshotsPrompt = "screenshotsPromptShown"
         static let pasteInfo = "pasteInfoShown"
+        static let screenshotDestination = "screenshotDestination"
     }
 }

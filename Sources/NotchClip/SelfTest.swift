@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import NotchClipCore
 
 /// `NotchClip --self-test`: runs clipboard capture against a private pasteboard and a
@@ -142,6 +143,63 @@ enum SelfTest {
         check(recognized.localizedCaseInsensitiveContains("invoice"), "text recognised in screenshot")
         check(store.items.filter { HistoryLogic.matches($0, query: "4217", filter: .all) }.count == 1, "search finds screenshot by its text")
         check(store.items.filter { HistoryLogic.matches($0, query: "apple.com", filter: .links) }.count == 1, "search finds link by host")
+
+        // A screenshot copied to the clipboard: macOS marks it with the EXIF comment "Screenshot".
+        let shotImage = NSImage(size: NSSize(width: 900, height: 300), flipped: false) { rect in
+            NSColor.white.setFill()
+            rect.fill()
+            ("Boarding pass gate 27" as NSString).draw(at: NSPoint(x: 40, y: 120), withAttributes: [
+                .font: NSFont.systemFont(ofSize: 48, weight: .semibold), .foregroundColor: NSColor.black,
+            ])
+            return true
+        }
+        let shotCG = shotImage.cgImage(forProposedRect: nil, context: nil, hints: nil)!
+        let marked = NSMutableData()
+        let destination = CGImageDestinationCreateWithData(marked, "public.png" as CFString, 1, nil)!
+        CGImageDestinationAddImage(destination, shotCG, [
+            kCGImagePropertyExifDictionary: [kCGImagePropertyExifUserComment: "Screenshot"],
+        ] as CFDictionary)
+        CGImageDestinationFinalize(destination)
+        check(ClipboardWatcher.exifUserComment(of: marked as Data) == "Screenshot", "screenshot marker written and read back")
+        put { $0.setData(marked as Data, forType: .png) }
+        let clipShot = store.items.first
+        check(clipShot?.kind == .screenshot && clipShot?.sourceAppName == "Screenshot", "clipboard screenshot saved as Screenshot")
+        check(store.items.filter { HistoryLogic.matches($0, query: "", filter: .screenshots) }.contains { $0.id == clipShot?.id },
+              "clipboard screenshot shows under the Screenshots filter")
+        if let clipShot { ocrWorker.enqueue(clipShot) }
+        let shotStart = Date()
+        while store.item(clipShot?.id ?? UUID())?.ocrText == nil, Date().timeIntervalSince(shotStart) < 20 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        let shotText = store.item(clipShot?.id ?? UUID())?.ocrText ?? "(none)"
+        print("     clipboard screenshot text: \(shotText)")
+        check(store.items.filter { HistoryLogic.matches($0, query: "gate 27", filter: .screenshots) }.count == 1,
+              "clipboard screenshot found by its text")
+
+        // An ordinary copied picture stays an Image and still gets its text read.
+        let plain = NSMutableData()
+        let plainDestination = CGImageDestinationCreateWithData(plain, "public.png" as CFString, 1, nil)!
+        CGImageDestinationAddImage(plainDestination, shotCG, nil)
+        CGImageDestinationFinalize(plainDestination)
+        // Different pixels so it isn't treated as a repeat.
+        let plainImage = NSImage(size: NSSize(width: 900, height: 300), flipped: false) { rect in
+            NSColor.white.setFill()
+            rect.fill()
+            ("Recipe card lemon tart" as NSString).draw(at: NSPoint(x: 40, y: 120), withAttributes: [
+                .font: NSFont.systemFont(ofSize: 48, weight: .semibold), .foregroundColor: NSColor.black,
+            ])
+            return true
+        }
+        put { $0.writeObjects([plainImage]) }
+        let plainItem = store.items.first
+        check(plainItem?.kind == .image, "ordinary copied picture stays an Image")
+        if let plainItem { ocrWorker.enqueue(plainItem) }
+        let plainStart = Date()
+        while store.item(plainItem?.id ?? UUID())?.ocrText == nil, Date().timeIntervalSince(plainStart) < 20 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        check(store.items.filter { HistoryLogic.matches($0, query: "lemon", filter: .images) }.count == 1,
+              "copied picture found by its text")
 
         print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
         return failures == 0 ? 0 : 1

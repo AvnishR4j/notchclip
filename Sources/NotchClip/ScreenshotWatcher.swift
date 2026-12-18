@@ -23,7 +23,8 @@ final class ScreenshotWatcher {
 
     /// Starts watching the saved folder, if there is one.
     func start() {
-        guard let url = settings.resolveScreenshotsFolder() else { return }
+        stop()
+        guard settings.screenshotDestination == .folder, let url = settings.resolveScreenshotsFolder() else { return }
         watch(url, securityScoped: true)
     }
 
@@ -73,8 +74,32 @@ final class ScreenshotWatcher {
         panel.directoryURL = current ?? AppSettings.realHomeDirectory.appendingPathComponent("Documents", isDirectory: true)
         guard panel.runModal() == .OK, let url = panel.url else { return false }
         guard settings.setScreenshotsFolder(url) else { return false }
+        settings.setScreenshotDestination(.folder)
         start()
         return true
+    }
+
+    /// First run: asks whether screenshots go to the clipboard (no folder needed) or a folder.
+    func askWhereScreenshotsGo() {
+        NSApp.activate()
+        let alert = NSAlert()
+        alert.messageText = "Where do your screenshots go?"
+        alert.informativeText = "If your screenshots are copied to the clipboard, NotchClip picks them up from there and needs no folder. If they're saved as files, choose that folder next. You can change this later in Settings."
+        alert.addButton(withTitle: "Clipboard")
+        alert.addButton(withTitle: "A Folder…")
+        if alert.runModal() == .alertSecondButtonReturn, chooseFolder() {
+            return
+        }
+        setDestination(.clipboard)
+    }
+
+    func setDestination(_ destination: ScreenshotDestination) {
+        settings.setScreenshotDestination(destination)
+        if destination == .folder, settings.resolveScreenshotsFolder() == nil {
+            if !chooseFolder() { settings.setScreenshotDestination(.clipboard) }
+            return
+        }
+        start()
     }
 
     // MARK: Scanning
