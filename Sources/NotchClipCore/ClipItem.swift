@@ -94,6 +94,12 @@ public enum ClipFilter: String, CaseIterable, Sendable, Identifiable {
         }
     }
 
+    /// The filter after tapping `tapped` in the filter row: it switches to that filter,
+    /// and tapping the one already chosen goes back to All.
+    public func tapping(_ tapped: ClipFilter) -> ClipFilter {
+        tapped == self ? .all : tapped
+    }
+
     public func accepts(_ kind: ClipKind) -> Bool {
         switch self {
         case .all: true

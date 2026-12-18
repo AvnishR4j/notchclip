@@ -78,7 +78,7 @@ final class NotchModel {
     func resetTransientState() {
         searchActive = false
         query = ""
-        filterRowOpen = false
+        // The filter row and chosen filter are kept, so the panel reopens as you left it.
         selectedID = nil
         copiedID = nil
     }

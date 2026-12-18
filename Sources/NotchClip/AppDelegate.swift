@@ -146,14 +146,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let model = notch?.model, model.isOpen else { return false }
         let command = flags.contains(.command)
         switch code {
-        case 53: // Escape: clear search, then hide filters; returning false lets the panel close.
+        case 53: // Escape: clear search first; returning false lets the panel close.
             if model.searchActive {
                 model.query = ""
                 model.searchActive = false
-                return true
-            }
-            if model.filterRowOpen {
-                model.filterRowOpen = false
                 return true
             }
             return false

@@ -134,7 +134,7 @@ private struct EarControls: View {
             }
             Spacer(minLength: model.geometry.notchWidth + 16)
             EarButton(symbol: "line.3.horizontal.decrease",
-                      active: model.filterRowOpen || model.filter != .all, help: "Filter") {
+                      active: model.filterRowOpen, help: "Filter") {
                 model.filterRowOpen.toggle()
             }
             EarButton(symbol: "xmark", active: false, enabled: canClear, help: "Clear unpinned items", action: clear)
@@ -205,9 +205,9 @@ private struct FilterRow: View {
         HStack(spacing: 4) {
             ForEach(ClipFilter.allCases) { filter in
                 FilterIcon(filter: filter, selected: model.filter == filter) {
-                    model.filter = filter
+                    // The row stays open so you can switch filters again; the filter icon hides it.
+                    model.filter = model.filter.tapping(filter)
                     model.selectedID = nil
-                    model.filterRowOpen = false
                 }
             }
             Spacer(minLength: 0)

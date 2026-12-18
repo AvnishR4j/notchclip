@@ -9,7 +9,7 @@ A macOS menu bar app that keeps your clipboard and screenshot history in a black
 - Hover a card for its buttons: copy, pin, show in Finder (images, screenshots, files) and delete.
 - The panel shows only your items. Three small icons sit beside the notch: search on the left, filter and clear on the right.
 - Just start typing (or click the magnifier) to search text, links, file names, the source app, and words inside images and screenshots. Esc clears the search; Esc again closes the panel.
-- The filter icon opens a row of icons: All, Text, Links, Images, Screenshots, Files. The × clears everything that isn't pinned, with 5 seconds to undo.
+- The filter icon opens a row of icons: All, Text, Links, Images, Screenshots, Files. The row stays open while you switch between them (tap the chosen one again for All); click the filter icon again to hide it. The × clears everything that isn't pinned, with 5 seconds to undo.
 - Keyboard: arrow keys move the selection, Return copies it, ⌘⌫ deletes it, Esc closes.
 - Hover a card to see when and where it came from, plus copy, pin and delete buttons.
 - Things that look like passwords or card numbers are masked until you hover. Items that password managers mark as private are never saved.

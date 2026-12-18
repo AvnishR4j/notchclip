@@ -77,6 +77,13 @@ import Testing
         #expect(restored.map(\.contentKey) == ["c", "b", "a"])
     }
 
+    @Test func filterRowTapping() {
+        #expect(ClipFilter.all.tapping(.links) == .links)
+        #expect(ClipFilter.links.tapping(.images) == .images)
+        #expect(ClipFilter.images.tapping(.images) == .all)
+        #expect(ClipFilter.all.tapping(.all) == .all)
+    }
+
     @Test func searchAndFilter() {
         var shot = item("s", kind: .screenshot, text: nil)
         shot.ocrText = "Invoice total 42"
