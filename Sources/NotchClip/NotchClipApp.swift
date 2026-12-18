@@ -1,15 +1,25 @@
 import AppKit
-import SwiftUI
 
 /// App entry point. Runs as a menu bar accessory with no Dock icon.
 @main
-struct NotchClipApp: App {
-    @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-
-    var body: some Scene {
-        // No windows yet; the notch panel arrives in a later milestone.
-        Settings {
-            EmptyView()
+@MainActor
+enum NotchClipMain {
+    static func main() {
+        let app = NSApplication.shared
+        if CommandLine.arguments.contains("--print-geometry") {
+            // Diagnostic: show what the app reads about the notch, then quit.
+            if let g = NotchGeometry.current() {
+                print("screen=\(g.screenFrame) hasNotch=\(g.hasNotch) notchWidth=\(g.notchWidth) notchHeight=\(g.notchHeight) centerX=\(g.centerX)")
+            } else {
+                print("no screen")
+            }
+            return
+        }
+        let delegate = AppDelegate()
+        app.delegate = delegate
+        app.setActivationPolicy(.accessory)
+        withExtendedLifetime(delegate) {
+            app.run()
         }
     }
 }

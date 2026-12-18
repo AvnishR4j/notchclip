@@ -7,12 +7,23 @@ let package = Package(
         .macOS(.v26)
     ],
     targets: [
+        // Pure logic with no UI, so it can be unit tested.
+        .target(
+            name: "NotchClipCore",
+            path: "Sources/NotchClipCore",
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
         .executableTarget(
             name: "NotchClip",
+            dependencies: ["NotchClipCore"],
             path: "Sources/NotchClip",
-            swiftSettings: [
-                .swiftLanguageMode(.v6)
-            ]
+            swiftSettings: [.swiftLanguageMode(.v6)]
+        ),
+        .testTarget(
+            name: "NotchClipCoreTests",
+            dependencies: ["NotchClipCore"],
+            path: "Tests/NotchClipCoreTests",
+            swiftSettings: [.swiftLanguageMode(.v6)]
         )
     ]
 )
