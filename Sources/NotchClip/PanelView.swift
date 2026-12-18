@@ -263,7 +263,9 @@ struct CardView: View {
     let copied: Bool
     let selected: Bool
     private let hoverState = State(initialValue: false)
-    private var hovering: Bool { hoverState.wrappedValue }
+    /// Only set when rendering the launch video, to show a card as hovered.
+    @Environment(\.forcedHoverID) private var forcedHoverID
+    private var hovering: Bool { hoverState.wrappedValue || forcedHoverID == item.id }
 
     private var isPicture: Bool { item.kind == .image || item.kind == .screenshot }
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: 14, style: .continuous) }
@@ -595,5 +597,17 @@ private struct UndoPill: View {
         .onAppear {
             withAnimation(.linear(duration: 5)) { progressState.wrappedValue = 0 }
         }
+    }
+}
+
+/// Lets the media renderer show a card in its hovered state.
+private struct ForcedHoverKey: EnvironmentKey {
+    static let defaultValue: UUID? = nil
+}
+
+extension EnvironmentValues {
+    var forcedHoverID: UUID? {
+        get { self[ForcedHoverKey.self] }
+        set { self[ForcedHoverKey.self] = newValue }
     }
 }
