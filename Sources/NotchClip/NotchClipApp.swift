@@ -6,6 +6,9 @@ import AppKit
 enum NotchClipMain {
     static func main() {
         let app = NSApplication.shared
+        if let index = CommandLine.arguments.firstIndex(of: "--render-preview"), index + 1 < CommandLine.arguments.count {
+            exit(PreviewRenderer.run(outputFolder: CommandLine.arguments[index + 1]))
+        }
         if CommandLine.arguments.contains("--self-test") {
             exit(SelfTest.run())
         }

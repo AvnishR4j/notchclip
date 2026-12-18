@@ -1,4 +1,5 @@
 import AppKit
+import NotchClipCore
 import SwiftUI
 
 /// Sets up the menu bar item and the notch island.
@@ -19,7 +20,13 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         let clipboard = ClipboardWatcher(store: store)
         self.clipboard = clipboard
-        notch = NotchController { AnyView(PanelView()) }
+        let store = self.store
+        let actions = makeActions()
+        let notch = NotchController { model in
+            AnyView(PanelView(model: model, store: store, actions: actions))
+        }
+        notch.onClose = { [weak self] in self?.panelDidClose() }
+        self.notch = notch
         store.onItemAdded = { [weak self] _, _ in self?.notch?.pulse() }
         clipboard.start()
         let screenshots = ScreenshotWatcher(store: store, settings: settings)
@@ -29,6 +36,84 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
             MainActor.assumeIsolated { self?.runFirstLaunchSteps() }
+        }
+    }
+
+    // MARK: Panel actions
+
+    private var pendingClear: [ClipItem] = []
+    private var clearWork: DispatchWorkItem?
+    private var closeAfterCopy: DispatchWorkItem?
+
+    private func makeActions() -> PanelActions {
+        PanelActions(
+            copy: { [weak self] item in self?.copy(item) },
+            togglePin: { [weak self] item in self?.store.togglePin(item.id) },
+            delete: { [weak self] item in self?.store.remove(item.id) },
+            reveal: { item in
+                guard let path = item.filePath else { return }
+                NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
+            },
+            clearAll: { [weak self] in self?.clearUnpinned() },
+            undoClear: { [weak self] in self?.undoClear() },
+            dragProvider: { item in PanelActions.itemProvider(for: item) }
+        )
+    }
+
+    private func copy(_ item: ClipItem) {
+        guard let notch, clipboard?.copyToPasteboard(item) == true else {
+            NSSound.beep()
+            return
+        }
+        notch.model.copiedID = item.id
+        closeAfterCopy?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.notch?.close() }
+        }
+        closeAfterCopy = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6, execute: work)
+    }
+
+    /// Clears unpinned items now, keeping their files for 5 seconds in case of Undo.
+    private func clearUnpinned() {
+        finishPendingClear()
+        let removed = store.clearUnpinned()
+        guard !removed.isEmpty else { return }
+        pendingClear = removed
+        notch?.model.toast = .cleared(count: removed.count)
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated { self?.finishPendingClear() }
+        }
+        clearWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: work)
+    }
+
+    private func undoClear() {
+        clearWork?.cancel()
+        clearWork = nil
+        store.restore(pendingClear)
+        pendingClear = []
+        notch?.model.toast = nil
+    }
+
+    private func finishPendingClear() {
+        clearWork?.cancel()
+        clearWork = nil
+        if !pendingClear.isEmpty {
+            store.purgeFiles(of: pendingClear)
+            pendingClear = []
+        }
+        if case .cleared = notch?.model.toast { notch?.model.toast = nil }
+    }
+
+    private func panelDidClose() {
+        closeAfterCopy?.cancel()
+        notch?.model.query = ""
+        // Let the closing animation finish before dropping thumbnails.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            MainActor.assumeIsolated {
+                if self?.notch?.model.isOpen == false { ThumbnailCache.shared.removeAll() }
+            }
         }
     }
 
@@ -45,6 +130,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationWillTerminate(_ notification: Notification) {
+        finishPendingClear()
         store.saveNow()
     }
 

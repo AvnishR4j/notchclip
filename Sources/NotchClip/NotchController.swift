@@ -7,7 +7,7 @@ import SwiftUI
 final class NotchController {
     let model = NotchModel()
     private var panel: NotchPanel?
-    private var makeContent: () -> AnyView
+    private var makeContent: (NotchModel) -> AnyView
     private var monitors: [Any] = []
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var openWork: DispatchWorkItem?
@@ -22,7 +22,7 @@ final class NotchController {
 
     var onClose: (() -> Void)?
 
-    init(content: @escaping () -> AnyView) {
+    init(content: @escaping (NotchModel) -> AnyView) {
         self.makeContent = content
         layout()
         installMonitors()
@@ -41,7 +41,8 @@ final class NotchController {
 
         if panel == nil {
             let panel = NotchPanel(contentRect: frame)
-            let root = NotchRootView(model: model) { [makeContent] in makeContent() }
+            let model = self.model
+            let root = NotchRootView(model: model) { [makeContent] in makeContent(model) }
             let host = NSHostingView(rootView: root)
             host.sizingOptions = []
             host.frame = NSRect(origin: .zero, size: frame.size)
