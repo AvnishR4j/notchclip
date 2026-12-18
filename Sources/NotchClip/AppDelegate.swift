@@ -12,6 +12,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var clipboard: ClipboardWatcher?
     private var screenshots: ScreenshotWatcher?
     private var ocr: OCRWorker?
+    private var settingsWindow: SettingsWindowController?
+    private var maintenanceTimer: Timer?
     private let pasteAccess = PasteAccessWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -39,10 +41,30 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         self.screenshots = screenshots
         screenshots.start()
         ocr.enqueuePending()
+        settingsWindow = SettingsWindowController(settings: settings, store: store, screenshots: screenshots,
+                                                  pasteAccess: { [weak clipboard] in clipboard?.accessBehavior ?? .default })
+        installMainMenu()
         installStatusItem()
 
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-            MainActor.assumeIsolated { self?.runFirstLaunchSteps() }
+        // Auto-clear runs at launch (above) and then hourly.
+        let timer = Timer(timeInterval: 3600, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.store.applyAutoClear() }
+        }
+        timer.tolerance = 300
+        RunLoop.main.add(timer, forMode: .common)
+        maintenanceTimer = timer
+
+        let arguments = ProcessInfo.processInfo.arguments
+        if !arguments.contains("--no-first-run") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+                MainActor.assumeIsolated { self?.runFirstLaunchSteps() }
+            }
+        }
+        // Diagnostics: open the panel without hovering, e.g. to measure it.
+        if arguments.contains("--debug-open-panel") {
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { [weak self] in
+                MainActor.assumeIsolated { self?.notch?.open(sticky: true) }
+            }
         }
     }
 
@@ -150,10 +172,40 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let show = NSMenuItem(title: "Show History", action: #selector(showHistory), keyEquivalent: "")
         show.target = self
         menu.addItem(show)
+        let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
+        settingsItem.target = self
+        menu.addItem(settingsItem)
         menu.addItem(.separator())
         menu.addItem(NSMenuItem(title: "Quit NotchClip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         item.menu = menu
         statusItem = item
+    }
+
+    @objc private func showSettings() {
+        settingsWindow?.show()
+    }
+
+    /// Hidden for an accessory app, but it gives text fields the usual Edit shortcuts.
+    private func installMainMenu() {
+        let main = NSMenu()
+        let appItem = NSMenuItem()
+        let appMenu = NSMenu()
+        appMenu.addItem(NSMenuItem(title: "Quit NotchClip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        appItem.submenu = appMenu
+        main.addItem(appItem)
+
+        let editItem = NSMenuItem()
+        let edit = NSMenu(title: "Edit")
+        edit.addItem(NSMenuItem(title: "Undo", action: Selector(("undo:")), keyEquivalent: "z"))
+        edit.addItem(NSMenuItem(title: "Redo", action: Selector(("redo:")), keyEquivalent: "Z"))
+        edit.addItem(.separator())
+        edit.addItem(NSMenuItem(title: "Cut", action: #selector(NSText.cut(_:)), keyEquivalent: "x"))
+        edit.addItem(NSMenuItem(title: "Copy", action: #selector(NSText.copy(_:)), keyEquivalent: "c"))
+        edit.addItem(NSMenuItem(title: "Paste", action: #selector(NSText.paste(_:)), keyEquivalent: "v"))
+        edit.addItem(NSMenuItem(title: "Select All", action: #selector(NSText.selectAll(_:)), keyEquivalent: "a"))
+        editItem.submenu = edit
+        main.addItem(editItem)
+        NSApp.mainMenu = main
     }
 
     @objc private func showHistory() {
