@@ -9,6 +9,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private let settings = AppSettings.shared
     private lazy var store = HistoryStore(settings: settings)
     private var clipboard: ClipboardWatcher?
+    private var screenshots: ScreenshotWatcher?
     private let pasteAccess = PasteAccessWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -21,13 +22,25 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         notch = NotchController { AnyView(PanelView()) }
         store.onItemAdded = { [weak self] _, _ in self?.notch?.pulse() }
         clipboard.start()
+        let screenshots = ScreenshotWatcher(store: store, settings: settings)
+        self.screenshots = screenshots
+        screenshots.start()
         installStatusItem()
 
-        if !settings.pasteInfoShown, clipboard.accessBehavior != .alwaysAllow {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
+            MainActor.assumeIsolated { self?.runFirstLaunchSteps() }
+        }
+    }
+
+    /// First launch: ask for the screenshots folder, then explain clipboard access if needed.
+    private func runFirstLaunchSteps() {
+        if !settings.screenshotsPromptShown, settings.screenshotsFolderPath == nil {
+            screenshots?.chooseFolder()
+            settings.screenshotsPromptShown = true
+        }
+        if !settings.pasteInfoShown, clipboard?.accessBehavior != .alwaysAllow {
             settings.pasteInfoShown = true
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
-                MainActor.assumeIsolated { self?.pasteAccess.show() }
-            }
+            pasteAccess.show()
         }
     }
 

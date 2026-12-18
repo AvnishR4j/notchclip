@@ -97,6 +97,28 @@ enum SelfTest {
         reloaded.load()
         check(reloaded.items.count == count, "history saved and reloaded")
 
+        // Screenshot folder watching, on a temporary folder.
+        let shots = temp.appendingPathComponent("Shots", isDirectory: true)
+        try? FileManager.default.createDirectory(at: shots, withIntermediateDirectories: true)
+        try? Data([0x89, 0x50, 0x4E, 0x47]).write(to: shots.appendingPathComponent("Old screenshot.png"))
+        let screenshotWatcher = ScreenshotWatcher(store: store, settings: settings)
+        screenshotWatcher.watch(shots, securityScoped: false)
+        let pngData = NSBitmapImageRep(data: image.tiffRepresentation!)!.representation(using: .png, properties: [:])!
+        try? pngData.write(to: shots.appendingPathComponent("holiday.png"))
+        try? pngData.write(to: shots.appendingPathComponent("Screenshot 2026-12-18 at 9.41.00 PM.png"))
+        RunLoop.main.run(until: Date().addingTimeInterval(1.5))
+        let screenshotItems = store.items.filter { $0.kind == .screenshot }
+        check(screenshotItems.count == 1 && screenshotItems.first?.fileName == "Screenshot 2026-12-18 at 9.41.00 PM.png",
+              "new screenshot picked up; old file and non-screenshot ignored")
+        screenshotWatcher.stop()
+
+        if let path = screenshotItems.first?.filePath {
+            var thumb: NSImage?
+            Task { thumb = await ThumbnailCache.shared.thumbnail(for: path) }
+            RunLoop.main.run(until: Date().addingTimeInterval(1.0))
+            check(thumb != nil, "thumbnail created")
+        }
+
         print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
         return failures == 0 ? 0 : 1
     }
