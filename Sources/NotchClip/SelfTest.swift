@@ -119,6 +119,30 @@ enum SelfTest {
             check(thumb != nil, "thumbnail created")
         }
 
+        // Text recognition on a generated screenshot, then search over the result.
+        let ocrImage = NSImage(size: NSSize(width: 900, height: 300), flipped: false) { rect in
+            NSColor.white.setFill()
+            rect.fill()
+            ("Invoice total 4217 dollars" as NSString).draw(at: NSPoint(x: 40, y: 120), withAttributes: [
+                .font: NSFont.systemFont(ofSize: 48, weight: .semibold), .foregroundColor: NSColor.black,
+            ])
+            return true
+        }
+        let ocrURL = temp.appendingPathComponent("Screenshot OCR test.png")
+        try? NSBitmapImageRep(data: ocrImage.tiffRepresentation!)!.representation(using: .png, properties: [:])!.write(to: ocrURL)
+        store.add(ClipItem(kind: .screenshot, filePath: ocrURL.path, contentKey: "s:" + ocrURL.path))
+        let ocrWorker = OCRWorker(store: store)
+        let started = Date()
+        if let item = store.items.first { ocrWorker.enqueue(item) }
+        while store.items.first?.ocrText == nil, Date().timeIntervalSince(started) < 20 {
+            RunLoop.main.run(until: Date().addingTimeInterval(0.1))
+        }
+        let recognized = store.items.first?.ocrText ?? "(none)"
+        print(String(format: "     OCR took %.2f s: %@", Date().timeIntervalSince(started), recognized))
+        check(recognized.localizedCaseInsensitiveContains("invoice"), "text recognised in screenshot")
+        check(store.items.filter { HistoryLogic.matches($0, query: "4217", filter: .all) }.count == 1, "search finds screenshot by its text")
+        check(store.items.filter { HistoryLogic.matches($0, query: "apple.com", filter: .links) }.count == 1, "search finds link by host")
+
         print(failures == 0 ? "ALL PASSED" : "\(failures) FAILED")
         return failures == 0 ? 0 : 1
     }

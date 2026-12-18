@@ -11,6 +11,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private lazy var store = HistoryStore(settings: settings)
     private var clipboard: ClipboardWatcher?
     private var screenshots: ScreenshotWatcher?
+    private var ocr: OCRWorker?
     private let pasteAccess = PasteAccessWindowController()
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -27,11 +28,17 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         notch.onClose = { [weak self] in self?.panelDidClose() }
         self.notch = notch
-        store.onItemAdded = { [weak self] _, _ in self?.notch?.pulse() }
+        let ocr = OCRWorker(store: store)
+        self.ocr = ocr
+        store.onItemAdded = { [weak self] item, isNew in
+            self?.notch?.pulse()
+            if isNew { self?.ocr?.enqueue(item) }
+        }
         clipboard.start()
         let screenshots = ScreenshotWatcher(store: store, settings: settings)
         self.screenshots = screenshots
         screenshots.start()
+        ocr.enqueuePending()
         installStatusItem()
 
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in
