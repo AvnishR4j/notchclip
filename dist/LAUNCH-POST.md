@@ -1,6 +1,6 @@
 # NotchClip 1.0 launch posts
 
-Replace `[link]` with the download page URL before posting.
+Early drafts. Use POSTS-FINAL.md instead.
 
 ## X
 
@@ -11,10 +11,10 @@ No internet access. Built from scratch.
 
 Not notarized, so allow it once via Open Anyway.
 
-[link]
+https://github.com/AvnishR4j/notchclip/releases/latest
 ```
 
-Character count: 259 as written (with the 6-character `[link]` placeholder). X counts any link as 23 characters, so with a real URL it counts as 276 of 280.
+Character count: 259 as written (with a 6-character link placeholder). X counts any link as 23 characters, so with a real URL it counts as 276 of 280.
 
 ## LinkedIn
 
@@ -29,7 +29,7 @@ It uses Apple frameworks only, no third-party code.
 
 One honest note: it isn't notarized yet, so the first time you open it, allow it once in System Settings > Privacy & Security > Open Anyway.
 
-Download: [link]
+Download: https://github.com/AvnishR4j/notchclip/releases/latest
 
 #macOS #BuildInPublic #Productivity
 ```

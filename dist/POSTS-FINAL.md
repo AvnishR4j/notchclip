@@ -1,6 +1,6 @@
 # NotchClip 1.0: final launch posts
 
-Replace [link] with your download link (GitHub release or website) before posting.
+The download link works once the GitHub release is published.
 Attach `media/x-hero.png` (or `media/demo.mp4`) to the X post and `media/linkedin-hero.png` (or `media/demo.mp4`) to the LinkedIn post, with the alt text below.
 
 # X post
@@ -13,7 +13,7 @@ Search text inside screenshots. Passwords stay hidden.
 
 Free. No internet access. Nothing leaves your Mac.
 
-[link]
+https://github.com/AvnishR4j/notchclip/releases/latest
 
 #macOS #buildinpublic
 ```
@@ -46,7 +46,7 @@ It never connects to the internet. Everything stays on your Mac.
 Built from scratch in Swift and SwiftUI using only Apple's frameworks. It reacts in 3 ms and uses almost no CPU when idle.
 
 Free for macOS 15.4 or later, Apple silicon and Intel.
-Download: [link]
+Download: https://github.com/AvnishR4j/notchclip/releases/latest
 
 I'd love your feedback.
 

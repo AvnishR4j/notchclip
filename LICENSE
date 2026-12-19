@@ -1,20 +1,21 @@
-NotchClip Licence
+MIT License
 
-Copyright (c) 2026 Avnish Raj. All rights reserved.
+Copyright (c) 2026 Avnish Raj
 
-NotchClip is free software in the sense of "free of charge". It is not open source.
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
+copies of the Software, and to permit persons to whom the Software is
+furnished to do so, subject to the following conditions:
 
-You may:
-- Download, install and use NotchClip at no cost, for personal or commercial purposes.
-- Share the original, unmodified download (NotchClip-1.0.dmg or NotchClip-1.0.zip) with others, as long as you do not charge for it.
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
 
-You may not:
-- Sell NotchClip, or include it in anything you sell.
-- Distribute modified versions of NotchClip.
-- Reverse-engineer, decompile or disassemble NotchClip in order to redistribute it or any part of it.
-
-All rights not expressly granted here are reserved by the author.
-
-No warranty. NotchClip is provided "as is", without warranty of any kind, express or implied, including fitness for a particular purpose. You use it at your own risk.
-
-No liability. In no event will the author be liable for any claim, damages, data loss or other liability arising from the use of, or inability to use, NotchClip.
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
+SOFTWARE.

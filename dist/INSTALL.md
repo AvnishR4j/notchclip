@@ -83,4 +83,5 @@ No notch? On Macs without a notch, NotchClip shows a small black pill at the top
 
 ---
 
-NotchClip is free. Made by Avnish Raj.
+NotchClip is free and open source under the MIT License. Made by Avnish Raj.
+Source code and downloads: https://github.com/AvnishR4j/notchclip

@@ -282,7 +282,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     @objc private func showAbout() {
         let credits = NSAttributedString(
-            string: "Made by Avnish Raj\nFree. Private: no internet access, everything stays on your Mac.",
+            string: "Made by Avnish Raj\nFree and open source (MIT). Private: no internet access, everything stays on your Mac.",
             attributes: [.font: NSFont.systemFont(ofSize: 11), .foregroundColor: NSColor.secondaryLabelColor,
                          .paragraphStyle: { let p = NSMutableParagraphStyle(); p.alignment = .center; return p }()])
         NSApp.activate()

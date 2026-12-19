@@ -1,32 +1,56 @@
 # NotchClip
 
-A macOS menu bar app that keeps your clipboard and screenshot history in a black panel that grows out of the MacBook notch. Everything stays on your Mac: sandboxed, no network access, built only with Apple frameworks and no third-party code.
+Your MacBook notch, now a clipboard history. Free, private, native Swift.
 
-## Using it
+![The NotchClip panel open under the MacBook notch, showing a text note, a screenshot, a link and an image](docs/hero.png)
 
-- Move the pointer onto the notch: after a moment the panel opens. Move away and it closes. Escape closes it too.
-- Click a card to copy it back to the clipboard. Drag a card into another app to drop it there.
-- Hover a card for its buttons: copy, pin, show in Finder (images, screenshots, files) and delete.
-- The panel shows only your items. Three small icons sit beside the notch: search on the left, filter and clear on the right.
-- Just start typing (or click the magnifier) to search text, links, file names, the source app, and words inside images and screenshots. Esc clears the search; Esc again closes the panel.
-- The filter icon opens a row of icons: All, Text, Links, Images, Screenshots, Files. The row stays open while you switch between them (tap the chosen one again for All); click the filter icon again to hide it. The × clears everything that isn't pinned, with 5 seconds to undo.
-- Keyboard: arrow keys move the selection, Return copies it, ⌘⌫ deletes it, Esc closes.
-- Hover a card to see when and where it came from, plus copy, pin and delete buttons.
-- Things that look like passwords or card numbers are masked until you hover. Items that password managers mark as private are never saved.
-- The menu bar icon has Show History, Settings… and Quit.
+![Demo: the notch opens, typing filters the cards, and a click copies one](docs/demo.gif)
 
-On first launch NotchClip asks where your screenshots go. Choose Clipboard if macOS copies them to the clipboard: they are then saved as Screenshots (recognised by the "Screenshot" marker macOS puts in them) with searchable text, and no folder is needed. Choose A Folder if they're saved as files. If macOS shows a paste prompt for NotchClip, choose Allow Paste. NotchClip only shows its clipboard-access guide when macOS asks each time or has blocked it.
+## Features
 
-## Build and run
+- **Hover to open.** Move the pointer to the notch and everything you copied is there: text, links, images, files and screenshots. Move away and it closes.
+- **Type to search.** Finds text, links, file names, the source app, and words inside images and screenshots.
+- **Click to copy, or drag** a card into another app.
+- **Pin** what you use often, and filter by type with one click.
+- **Clear everything unpinned** in one click, with 5 seconds to undo.
+- **Keyboard control:** arrows to move, Return to copy, ⌘⌫ to delete, Esc to close.
 
-Runs on macOS 15.4 or later, on Apple silicon and Intel Macs (universal binary). Building needs Swift 6; the Command Line Tools are enough.
+## Privacy
+
+- **No internet access.** The app runs in the macOS sandbox without the network permission, and contains no network code. See [the entitlements](Resources/NotchClip.entitlements).
+- **Everything stays on your Mac.** History is a JSON file plus images in the app's own container, `~/Library/Containers/com.avnishraj.notchclip`. It is not encrypted by the app.
+- **Text recognition runs on your Mac,** using Apple's Vision framework.
+- Items that password managers mark as private are never saved. Other text that looks like a password or card number is saved, but masked until you hover over it. Detection is a best guess and can miss things.
+- No analytics, no accounts, no third-party code.
+
+## Download
+
+**[Download the latest release](https://github.com/AvnishR4j/notchclip/releases/latest)**
+
+Needs macOS 15.4 or later, on Apple silicon or Intel. It's best on a MacBook with a notch; other Macs get a small black pill at the top of the screen. So far it has only been tested on an Apple silicon MacBook Pro running macOS 27, so reports from other Macs are welcome.
+
+### Install
+
+1. Open the DMG and drag NotchClip to Applications.
+2. Double-click NotchClip. macOS blocks it the first time. Click **Done**.
+3. Open **System Settings > Privacy & Security**, scroll to **Security**, and click **Open Anyway** next to NotchClip. Confirm.
+
+You only do this once. The warning appears because NotchClip isn't notarized, which needs a paid Apple Developer account. If you'd rather not bypass it, build the app yourself from this code. More help is in [INSTALL.md](dist/INSTALL.md).
+
+Please download only from this repository's releases page.
+
+## Build from source
+
+You need Swift 6.2 or later. The Command Line Tools are enough; Xcode is optional.
 
 ```bash
 scripts/build-app.sh
 open build/NotchClip.app
 ```
 
-The script builds a release binary with Swift Package Manager, assembles `build/NotchClip.app` and signs it ad hoc with `Resources/NotchClip.entitlements` (app sandbox, read-only access to folders you choose, and bookmarks to keep that access; no network).
+`scripts/package.sh` also makes the DMG, the ZIP and their checksums in `dist/`.
+
+The build is signed ad hoc, so macOS may ask for clipboard or folder access again after you rebuild.
 
 ## Tests
 
@@ -34,34 +58,32 @@ The script builds a release binary with Swift Package Manager, assembles `build/
 scripts/test.sh
 ```
 
-`.build/release/NotchClip --bench` measures hover-to-open time, frame timing at the display's refresh rate, close time and search typing, using 500 sample items in a temporary history (your real history isn't touched; the panel shows at the notch for a few seconds).
+After a build, the app binary has a few developer options:
 
-Unit tests for the history rules, duplicate handling, auto-clear, search and sensitive-text detection (Swift Testing).
+| Option | What it does |
+|---|---|
+| `--self-test` | Checks capture, screenshots, thumbnails and text recognition, using a private clipboard |
+| `--bench` | Measures opening, closing and search speed with 500 sample items |
+| `--render-preview <folder>` | Draws the panel with sample data to PNG files |
+| `--render-media <folder>` | Draws the launch images and demo video frames |
 
-```bash
-.build/release/NotchClip --self-test
-```
+## Project structure
 
-Runs clipboard capture against a private pasteboard and a throwaway folder (your real clipboard and history are not touched), plus screenshot watching, thumbnails and text recognition.
+| Path | Contents |
+|---|---|
+| `Sources/NotchClipCore` | Logic with no UI: items, filters, history rules, sensitive-text detection |
+| `Sources/NotchClip` | The app: notch panel, views, clipboard and screenshot watchers, storage, settings |
+| `Tests/NotchClipCoreTests` | Unit tests |
+| `Resources` | Info.plist, entitlements and app icon |
+| `scripts` | Build, test, packaging, icon and video scripts |
+| `dist` | Install guide, landing page and release checksums |
 
-`build/NotchClip.app/Contents/MacOS/NotchClip --diagnostics` prints the clipboard access state and how many items history holds (no contents).
+The views use `State(initialValue:)` instead of `@State`, and history is JSON instead of SwiftData. Both keep the project buildable without Xcode, whose macro plugins those need.
 
-`.build/release/NotchClip --render-preview <folder>` draws the island and panel with sample data into PNG files.
+## Contributing
 
-## Layout
+Bug reports and pull requests are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md).
 
-- `Sources/NotchClipCore`: pure logic (items, filters, history rules, sensitive detection), unit tested.
-- `Sources/NotchClip`: the app (AppKit panel, SwiftUI views, watchers, storage, settings).
-- `Resources`: Info.plist and entitlements.
+## License
 
-History is stored as JSON in the app's container (`~/Library/Containers/com.avnishraj.notchclip`), with copied images saved as PNG files beside it.
-
-## Notes
-
-- SwiftData isn't usable with only the Command Line Tools (its macro plugin ships with Xcode), so history is a JSON file instead.
-- For the same reason the views use `State(initialValue:)` instead of the `@State` attribute.
-- Xcode will be needed for proper signing with a Developer ID, notarization and distribution. The ad-hoc signature changes with each build, so after rebuilding macOS may ask again for clipboard access and the screenshots folder.
-
-## Release
-
-`dist/` holds the 1.0 release: `NotchClip-1.0.dmg` and `NotchClip-1.0.zip` (built with `scripts/build-app.sh`, then `hdiutil` and `ditto`; not kept in git), `SHA256SUMS.txt`, `INSTALL.md` for people downloading it, `LAUNCH-POST.md`, and `site/index.html`, a self-contained landing page. The app icon is drawn by `scripts/make-icon.swift`. NotchClip is free to use under the terms in `LICENSE`.
+[MIT](LICENSE) © 2026 Avnish Raj. You can use, change and share it, as long as you keep the copyright notice.
