@@ -41,6 +41,9 @@ enum NotchClipMain {
         if let index = CommandLine.arguments.firstIndex(of: "--render-media"), index + 1 < CommandLine.arguments.count {
             exit(MediaRenderer.run(outputFolder: CommandLine.arguments[index + 1]))
         }
+        if let index = CommandLine.arguments.firstIndex(of: "--render-demo"), index + 1 < CommandLine.arguments.count {
+            exit(DemoFilm.run(arguments: Array(CommandLine.arguments.dropFirst(index + 1))))
+        }
         if CommandLine.arguments.contains("--bench") {
             exit(Bench.run())
         }

@@ -8,6 +8,7 @@
 //
 // Usage:
 //   swift -suppress-warnings scripts/encode-video.swift <frames-dir> <out.mp4> <out.gif> [fps=60] [gifWidth=800] [gifFps=25] [gifMaxMB=8]
+//   Give "-" for <out.gif> to skip the GIF (make-gif.swift makes a better one). MP4_MBITS=5 sets the MP4's bit rate.
 //   swift scripts/encode-video.swift --verify <file.mp4> [file.gif]
 //
 // For long runs, compiling first is faster:
@@ -137,7 +138,8 @@ func encodeMP4(frames: [URL], width: Int, height: Int, fps: Int, out: URL) async
     // ~12 Mbit/s at 1600x900@60, scaled by pixel count, mildly by fps.
     let pixels = Double(width * height)
     let fpsFactor = max(0.6, min(1.0, Double(fps) / 60.0))
-    let bitrate = Int(max(2_000_000, 12_000_000 * pixels / (1600 * 900) * fpsFactor))
+    let chosen = ProcessInfo.processInfo.environment["MP4_MBITS"].flatMap(Double.init).map { $0 * 1_000_000 }
+    let bitrate = Int(chosen ?? max(2_000_000, 12_000_000 * pixels / (1600 * 900) * fpsFactor))
 
     let settings: [String: Any] = [
         AVVideoCodecKey: AVVideoCodecType.h264,
@@ -331,6 +333,10 @@ print("Encoding \(frames.count) frames (\(width)x\(height) @ \(fps) fps)")
 let started = Date()
 let bitrate = await encodeMP4(frames: frames, width: width, height: height, fps: fps, out: mp4URL)
 let mp4Bytes = fileSize(mp4URL)
+if args[2] == "-" {
+    print("  mp4: \(width)x\(height), \(fps) fps, \(formatBytes(mp4Bytes))")
+    exit(0)
+}
 
 // GIF attempts: requested settings, then lower fps, then smaller widths.
 var attempts: [(w: Int, f: Int)] = [(gifWidth, gifFps)]

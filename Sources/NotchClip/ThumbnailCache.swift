@@ -41,6 +41,9 @@ final class ThumbnailCache {
         }
     }
 
+    /// Supplies a ready-made image; the demo renderer uses it for close-ups sharper than a card needs.
+    func preload(_ image: NSImage, for path: String) { store(image, for: path) }
+
     func removeAll() {
         images.removeAll()
         order.removeAll()

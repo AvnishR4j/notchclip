@@ -2,9 +2,9 @@
 
 Your MacBook notch, now a clipboard history. Free, private, native Swift.
 
-![The NotchClip panel open under the MacBook notch, showing a text note, a screenshot, a link and an image](docs/hero.png)
+[![Demo: copying a line of text, opening the panel from the notch, searching for "invoice", switching filters and copying a card](docs/demo-hero.gif)](https://github.com/AvnishR4j/notchclip/blob/main/docs/demo.mp4)
 
-![Demo: the notch opens, typing filters the cards, and a click copies one](docs/demo.gif)
+<sub>Click for the sharper 60 fps video. The demo is drawn from the app's own views and animation timings, with made-up items.</sub>
 
 ## Features
 
@@ -14,6 +14,8 @@ Your MacBook notch, now a clipboard history. Free, private, native Swift.
 - **Pin** what you use often, and filter by type with one click.
 - **Clear everything unpinned** in one click, with 5 seconds to undo.
 - **Keyboard control:** arrows to move, Return to copy, ⌘⌫ to delete, Esc to close.
+
+![The NotchClip panel open under the MacBook notch, showing a text note, a screenshot, a link and an image](docs/hero.png)
 
 ## Privacy
 
@@ -65,7 +67,8 @@ After a build, the app binary has a few developer options:
 | `--self-test` | Checks capture, screenshots, thumbnails and text recognition, using a private clipboard |
 | `--bench` | Measures opening, closing and search speed with 500 sample items |
 | `--render-preview <folder>` | Draws the panel with sample data to PNG files |
-| `--render-media <folder>` | Draws the launch images and demo video frames |
+| `--render-media <folder>` | Draws the launch images |
+| `--render-demo <folder>` | Draws the frames of the demo above; `scripts/encode-video.swift` and `scripts/make-gif.swift` turn them into the MP4 and GIF |
 
 ## Project structure
 

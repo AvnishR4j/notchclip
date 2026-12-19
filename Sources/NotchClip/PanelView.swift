@@ -143,7 +143,7 @@ private struct EarControls: View {
     }
 }
 
-private struct EarButton: View {
+struct EarButton: View {
     let symbol: String
     var active = false
     var enabled = true
@@ -171,8 +171,10 @@ private struct EarButton: View {
 // MARK: Search and filters
 
 /// A slim borderless line showing what you've typed, with a blinking caret.
-private struct SearchLine: View {
+struct SearchLine: View {
     let query: String
+    /// Only set when rendering the demo video, which times the caret itself.
+    var caret: Double?
     private let caretState = State(initialValue: true)
 
     var body: some View {
@@ -185,13 +187,14 @@ private struct SearchLine: View {
                 RoundedRectangle(cornerRadius: 0.5)
                     .fill(Color.white.opacity(0.8))
                     .frame(width: 1.5, height: 14)
-                    .opacity(caretState.wrappedValue ? 1 : 0)
+                    .opacity(caret ?? (caretState.wrappedValue ? 1 : 0))
             }
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 4)
         .frame(height: NotchModel.searchLineHeight)
         .onAppear {
+            guard caret == nil else { return }
             withAnimation(.easeInOut(duration: 0.55).repeatForever()) { caretState.wrappedValue = false }
         }
     }
@@ -216,7 +219,7 @@ private struct FilterRow: View {
     }
 }
 
-private struct FilterIcon: View {
+struct FilterIcon: View {
     let filter: ClipFilter
     let selected: Bool
     let action: () -> Void
@@ -488,7 +491,7 @@ struct ThumbnailView: View {
 
 // MARK: Pinned
 
-private struct PinnedChip: View {
+struct PinnedChip: View {
     let item: ClipItem
     let actions: PanelActions
     let copied: Bool
