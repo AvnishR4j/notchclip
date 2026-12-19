@@ -7,8 +7,8 @@ import SwiftUI
 /// refresh, measures what it would leave visible on a white menu bar outside the physical notch.
 /// With a folder, also saves the frames of one close. Uses sample items only.
 ///
-/// `NotchClip --check-close onscreen` only plays the openings and closings over a white strip,
-/// slowly enough to record the real screen with another tool.
+/// `NotchClip --check-close onscreen` only plays hovers over a light window, to record the real
+/// screen with another tool.
 @MainActor
 enum CloseCheck {
     private struct Sample {
@@ -43,21 +43,7 @@ enum CloseCheck {
         controller.pointerOverride = away
 
         if folder == "onscreen" {
-            let strip = NSPanel(contentRect: NSRect(x: g.centerX - 380, y: g.topY - 130, width: 760, height: 130),
-                                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
-            strip.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2)
-            strip.backgroundColor = .white
-            strip.ignoresMouseEvents = true
-            strip.orderFrontRegardless()
-            Bench.pump(0.8)
-            for _ in 0..<3 {
-                controller.open()
-                Bench.pump(0.7)
-                controller.close()
-                Bench.pump(0.9)
-            }
-            controller.pulse()
-            Bench.pump(1.5)
+            playOnScreen(controller, g: g, away: away)
             return 0
         }
 
@@ -90,7 +76,7 @@ enum CloseCheck {
             let rest = samples.suffix(10)
             let clean = rest.allSatisfy { $0.pixels == 0 }
             print("  resting: \(rest.map(\.pixels).max() ?? 0) px outside the notch, \(rest.map(\.drawn).max() ?? 0) px drawn at all")
-            return clean && (name != "close" || slivers.isEmpty)
+            return clean && slivers.isEmpty
         }
 
         for _ in 0..<6 { // several closes, so refreshes fall at different moments of the animation
@@ -103,15 +89,6 @@ enum CloseCheck {
             recording = false; saving = false
         }
         let closeClean = report("close")
-        samples = []
-        for _ in 0..<4 {
-            controller.pulse()
-            start = CACurrentMediaTime(); recording = true
-            Bench.pump(1.6)
-            recording = false
-        }
-        let pulseClean = report("nudge after a copy")
-
         if let folder {
             try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
             for (time, rep) in saved {
@@ -128,8 +105,59 @@ enum CloseCheck {
                 }
             }
         }
-        print(closeClean && pulseClean ? "PASSED" : "FAILED")
-        return closeClean && pulseClean ? 0 : 1
+        print(closeClean ? "PASSED" : "FAILED")
+        return closeClean ? 0 : 1
+    }
+
+    /// Hover on and off in different ways above a light window and a light menu bar, two quiet seconds at the end.
+    private static func playOnScreen(_ controller: NotchController, g: NotchGeometry, away: CGPoint) {
+        let window = NSWindow(contentRect: NSRect(x: g.centerX - 450, y: g.topY - 33 - 500, width: 900, height: 472),
+                              styleMask: [.titled, .closable, .miniaturizable, .resizable], backing: .buffered, defer: false)
+        window.isReleasedWhenClosed = false
+        window.title = "Light window"
+        window.appearance = NSAppearance(named: .aqua)
+        window.backgroundColor = .white
+        window.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        window.level = .floating
+        window.orderFrontRegardless()
+        let menuBar = NSPanel(contentRect: NSRect(x: g.centerX - 450, y: g.topY - 33, width: 900, height: 33),
+                              styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+        menuBar.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2)
+        menuBar.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary]
+        menuBar.backgroundColor = NSColor(white: 0.96, alpha: 1)
+        menuBar.orderFrontRegardless()
+        Bench.pump(1)
+
+        func move(to point: CGPoint) {
+            controller.pointerOverride = point
+            controller.simulatePointerMove()
+        }
+        let onNotch = CGPoint(x: g.centerX, y: g.topY - 6)
+        for stay in [0.8, 0.8, 0.3, 0.3, 0.12, 0.08, 0.05] { // slow hovers down to barely touching the notch
+            move(to: onNotch)
+            Bench.pump(stay)
+            move(to: away)
+            Bench.pump(1)
+        }
+        // Leaving slowly downwards, then sideways along the menu bar.
+        for step in [CGVector(dx: 0, dy: -4), CGVector(dx: 6, dy: 0)] {
+            move(to: onNotch)
+            Bench.pump(0.5)
+            var point = onNotch
+            for _ in 0..<80 {
+                point.x += step.dx
+                point.y += step.dy
+                move(to: point)
+                Bench.pump(0.008)
+            }
+            Bench.pump(1)
+        }
+        // Back onto the notch while it is still closing.
+        move(to: onNotch); Bench.pump(0.5)
+        controller.close(); Bench.pump(0.08)
+        controller.open(); Bench.pump(0.5)
+        move(to: away)
+        Bench.pump(2.5)
     }
 
     private static func measure(_ rep: NSBitmapImageRep, host: NSView, g: NotchGeometry, time: Double) -> Sample {

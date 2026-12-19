@@ -8,10 +8,7 @@ import Observation
 final class NotchModel {
     var geometry = NotchGeometry.placeholder
     var isOpen = false
-    var pulse = false
     var hiddenForFullscreen = false
-    /// Closed and settled behind the notch: nothing is drawn at all until the next opening or nudge.
-    var resting = true
     /// Cards rise in when the panel opens; they're reset quietly after it has closed,
     /// so closing animates only the island.
     var cardsShown = false
@@ -75,22 +72,9 @@ final class NotchModel {
         geometry.notchHeight + Self.contentHeight(search: true, filters: true, hasPinned: true, hasRecent: true)
     }
 
-    /// The notch and a few points beside it: the area that opens the panel, and the size a nudge grows from.
-    var closedWidth: CGFloat { geometry.hasNotch ? geometry.notchWidth + 8 : geometry.notchWidth }
+    /// The notch itself, or the size of the small pill shown where there is none.
+    var closedWidth: CGFloat { geometry.notchWidth }
     var closedHeight: CGFloat { geometry.hasNotch ? geometry.notchHeight : 26 }
-
-    /// The closed island: hidden behind the notch, or a small pill where there is no notch.
-    var closedIsland: IslandSize {
-        guard geometry.hasNotch else { return IslandSize(width: closedWidth, height: closedHeight, ear: 6, bottom: 13) }
-        // It aims a little inside the notch, so its edges slip behind it at speed instead of creeping
-        // the last few points in view. Corners rounder than the notch's own can't show beside them.
-        return IslandSize(width: geometry.notchWidth - 14, height: geometry.notchHeight - 13, ear: 0, bottom: 13)
-    }
-
-    /// The island while it nudges after a copy.
-    var nudgedIsland: IslandSize {
-        IslandSize(width: closedWidth + 26, height: closedHeight + 3, ear: 6, bottom: geometry.hasNotch ? 10 : 13)
-    }
 
     /// Clears the transient state when the panel closes.
     func resetTransientState() {

@@ -1,2 +1,2 @@
-4431a014dcaafa12eaf4a45a1e3ab3c3840b1728c209beaf8ac671e3b0d7510c  NotchClip-1.0.1.dmg
-76a48920cbe485befded60c5c514efdb6428c08439f25f45334cd4053cada78e  NotchClip-1.0.1.zip
+180752dc110aa0d73e8aa33cafc0d47711d6509cce3c2524a46a6f91ce1efb91  NotchClip-1.0.1.dmg
+f80b49f47f8e8e67c37df7f246ae104e6bbae38a16bc06be4e246fa78cfb6061  NotchClip-1.0.1.zip

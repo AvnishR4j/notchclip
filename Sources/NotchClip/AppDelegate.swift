@@ -37,7 +37,6 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let ocr = OCRWorker(store: store)
         self.ocr = ocr
         store.onItemAdded = { [weak self] item, isNew in
-            self?.notch?.pulse()
             if isNew { self?.ocr?.enqueue(item) }
             // Prepare the card picture now, so opening the panel never waits for it.
             if let path = item.filePath, item.kind == .image || item.kind == .screenshot {

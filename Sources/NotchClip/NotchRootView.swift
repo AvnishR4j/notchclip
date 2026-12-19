@@ -1,15 +1,13 @@
 import SwiftUI
 
-/// The island that grows out of the notch. Closed it is plain black; open it holds the panel.
+/// The island that grows out of the notch. Closed, nothing is drawn; open, it holds the panel.
 struct NotchRootView<Content: View>: View {
     let model: NotchModel
     @ViewBuilder var content: () -> Content
 
-    /// Snappy to open, a little quicker to close.
     static var spring: Animation { .spring(response: 0.28, dampingFraction: 0.86) }
-    /// Closing never overshoots.
-    static var closeSpring: Animation { .spring(response: 0.2, dampingFraction: 1) }
-    static var nudgeSpring: Animation { .spring(response: 0.28, dampingFraction: 0.55) }
+    /// Closing glides in and never overshoots.
+    static var closeSpring: Animation { .spring(response: 0.26, dampingFraction: 1) }
 
     var body: some View {
         let open = model.isOpen
@@ -19,38 +17,37 @@ struct NotchRootView<Content: View>: View {
         content()
             .padding(.horizontal, 12)
             .frame(width: model.openWidth + 24, height: model.openHeight, alignment: .top)
-            // Gone before the island reaches the notch.
-            .animation(open ? Self.spring : .easeOut(duration: 0.1)) { $0.opacity(open ? 1 : 0) }
             .scaleEffect(open ? 1 : 0.96, anchor: .top)
             .allowsHitTesting(open)
             .modifier(IslandOutline(
-                openness: open ? 1 : 0, nudge: model.pulse && !open ? 1 : 0, openHeight: model.openHeight,
-                openWidth: model.openWidth, closed: model.closedIsland, nudged: model.nudgedIsland, shadowShown: open))
-            .animation(nil) { $0.opacity(model.resting && model.geometry.hasNotch ? 0 : 1) }
+                openness: open ? 1 : 0, openHeight: model.openHeight, openWidth: model.openWidth,
+                closedWidth: model.closedWidth, closedHeight: model.closedHeight, behindNotch: model.geometry.hasNotch))
             .opacity(model.hiddenForFullscreen && !open ? 0 : 1)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
             .animation(open ? Self.spring : Self.closeSpring, value: open)
             .animation(open ? Self.spring : Self.closeSpring, value: model.openHeight)
-            .animation(Self.nudgeSpring, value: model.pulse)
             .animation(.easeInOut(duration: 0.2), value: model.hiddenForFullscreen)
             .preferredColorScheme(.dark)
     }
 }
 
-/// The island's outline at every moment of an animation. Width, height, shoulders and corners all
-/// come from one value, so they cannot drift apart from frame to frame.
+/// The island's outline at every moment of an animation. Size, shoulders, corners and the fade of
+/// the contents all come from one value, so they cannot drift apart from frame to frame.
+///
+/// There is no shadow: on a light window its grey rim would be the last thing left beside the notch.
 struct IslandOutline: ViewModifier, Animatable {
+    /// 0 is closed, 1 is open.
     var openness: CGFloat
-    var nudge: CGFloat
     var openHeight: CGFloat
     let openWidth: CGFloat
-    let closed: IslandSize
-    let nudged: IslandSize
-    let shadowShown: Bool
+    /// The notch, or the small pill shown where there is none.
+    let closedWidth: CGFloat
+    let closedHeight: CGFloat
+    let behindNotch: Bool
 
-    nonisolated var animatableData: AnimatablePair<CGFloat, AnimatablePair<CGFloat, CGFloat>> {
-        get { AnimatablePair(openness, AnimatablePair(nudge, openHeight)) }
-        set { openness = newValue.first; nudge = newValue.second.first; openHeight = newValue.second.second }
+    nonisolated var animatableData: AnimatablePair<CGFloat, CGFloat> {
+        get { AnimatablePair(openness, openHeight) }
+        set { openness = newValue.first; openHeight = newValue.second }
     }
 
     /// The height runs a little ahead of the width near the closed end. So when the panel closes, its
@@ -61,33 +58,26 @@ struct IslandOutline: ViewModifier, Animatable {
         return openness + 3 * openness * rest * rest * rest
     }
 
-    var size: IslandSize {
-        func mix(_ shut: CGFloat, _ open: CGFloat, _ amount: CGFloat, _ nudged: CGFloat) -> CGFloat {
-            shut + (open - shut) * amount + (nudged - shut) * nudge
-        }
-        return IslandSize(width: max(0, mix(closed.width, openWidth, openness, nudged.width)),
-                          height: max(0, mix(closed.height, openHeight, Self.height(at: openness), nudged.height)),
-                          ear: mix(closed.ear, 12, openness, nudged.ear),
-                          bottom: mix(closed.bottom, 22, openness, nudged.bottom))
-    }
-
     func body(content: Content) -> some View {
-        let size = self.size
-        let shape = IslandShape(ear: size.ear, bottomRadius: size.bottom)
+        // The closed end lies a little inside the notch, so the edges pass behind it still moving
+        // instead of creeping the last few points in view.
+        let shutWidth = behindNotch ? closedWidth - (openWidth - closedWidth) * 0.04 : closedWidth
+        let shutHeight = behindNotch ? closedHeight - (openHeight - closedHeight) * 0.06 : closedHeight
+        let width = max(0, shutWidth + (openWidth - shutWidth) * openness)
+        let height = max(0, shutHeight + (openHeight - shutHeight) * Self.height(at: openness))
+        let shutEar: CGFloat = behindNotch ? 0 : 6
+        let ear = shutEar + (12 - shutEar) * openness
+        let shape = IslandShape(ear: ear, bottomRadius: 13 + 9 * openness)
+        // Safely behind the notch: draw nothing.
+        let outOfSight = behindNotch && width < closedWidth - 4 && height < closedHeight - 2
+
         ZStack(alignment: .top) {
             shape.fill(Color.black)
-            content
+            // Gone well before the island nears the notch.
+            content.opacity(min(1, max(0, (openness - 0.45) / 0.4)))
         }
-        .frame(width: max(0, size.width + size.ear * 2), height: size.height, alignment: .top)
+        .frame(width: max(0, width + ear * 2), height: height, alignment: .top)
         .clipShape(shape)
-        .background(
-            shape.fill(Color.black)
-                .shadow(color: .black.opacity(0.45), radius: 20, y: 8)
-                .animation(shadowShown ? NotchRootView<EmptyView>.spring : .easeOut(duration: 0.07)) { $0.opacity(shadowShown ? 1 : 0) }
-        )
+        .opacity(outOfSight ? 0 : 1)
     }
-}
-
-struct IslandSize {
-    var width: CGFloat, height: CGFloat, ear: CGFloat, bottom: CGFloat
 }
