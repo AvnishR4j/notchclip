@@ -30,7 +30,7 @@ final class NotchController {
     static let passByDwell: TimeInterval = 0.07
     static let closeGrace: TimeInterval = 0.18
     /// How long the closing island takes to slip behind the notch.
-    static let tuckedAfter: TimeInterval = 0.27
+    static let tuckedAfter: TimeInterval = 0.3
 
     var onClose: (() -> Void)?
     /// For the benchmark: a pointer position to use instead of the real one, and a hook when the panel opens.
@@ -260,7 +260,7 @@ final class NotchController {
             quiet.disablesAnimations = true
             withTransaction(quiet) { controller.model.cardsShown = false }
         }
-        if !model.pulse { rest(after: 0.4) }
+        if !model.pulse { rest(after: 0.45) }
         onClose?()
     }
 

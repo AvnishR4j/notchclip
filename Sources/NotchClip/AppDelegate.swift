@@ -275,6 +275,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let about = NSMenuItem(title: "About NotchClip", action: #selector(showAbout), keyEquivalent: "")
         about.target = self
         menu.addItem(about)
+        let updates = NSMenuItem(title: "Check for Updates…", action: #selector(checkForUpdates), keyEquivalent: "")
+        updates.target = self
+        menu.addItem(updates)
         menu.addItem(NSMenuItem(title: "Quit NotchClip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
         item.menu = menu
         statusItem = item
@@ -287,6 +290,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                          .paragraphStyle: { let p = NSMutableParagraphStyle(); p.alignment = .center; return p }()])
         NSApp.activate()
         NSApp.orderFrontStandardAboutPanel(options: [.credits: credits])
+    }
+
+    /// Opens the download page in the browser. NotchClip itself never goes online.
+    @objc private func checkForUpdates() {
+        NSWorkspace.shared.open(URL(string: "https://github.com/AvnishR4j/notchclip/releases/latest")!)
     }
 
     @objc private func showSettings() {

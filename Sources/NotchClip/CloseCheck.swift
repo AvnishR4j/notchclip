@@ -6,6 +6,9 @@ import SwiftUI
 /// `NotchClip --check-close [folder]`: opens and closes the real panel and, on every display
 /// refresh, measures what it would leave visible on a white menu bar outside the physical notch.
 /// With a folder, also saves the frames of one close. Uses sample items only.
+///
+/// `NotchClip --check-close onscreen` only plays the openings and closings over a white strip,
+/// slowly enough to record the real screen with another tool.
 @MainActor
 enum CloseCheck {
     private struct Sample {
@@ -39,6 +42,25 @@ enum CloseCheck {
         let away = CGPoint(x: g.centerX, y: g.topY - 500)
         controller.pointerOverride = away
 
+        if folder == "onscreen" {
+            let strip = NSPanel(contentRect: NSRect(x: g.centerX - 380, y: g.topY - 130, width: 760, height: 130),
+                                styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
+            strip.level = NSWindow.Level(rawValue: NSWindow.Level.mainMenu.rawValue + 2)
+            strip.backgroundColor = .white
+            strip.ignoresMouseEvents = true
+            strip.orderFrontRegardless()
+            Bench.pump(0.8)
+            for _ in 0..<3 {
+                controller.open()
+                Bench.pump(0.7)
+                controller.close()
+                Bench.pump(0.9)
+            }
+            controller.pulse()
+            Bench.pump(1.5)
+            return 0
+        }
+
         var samples: [Sample] = [], saved: [(Double, NSBitmapImageRep)] = []
         var start = 0.0, recording = false, saving = false
         let ticker = Ticker {
@@ -62,10 +84,13 @@ enum CloseCheck {
             if let tucked = samples.filter({ $0.time > 300 && $0.drawn > 0 && $0.pixels == 0 }).map(\.width).min() {
                 print(String(format: "  behind the notch it settles at %.1f pt wide; the notch is %.1f pt", tucked, g.notchWidth))
             }
+            // Black beside the notch once the island is no taller than the menu bar: what the eye catches.
+            let slivers = samples.filter { $0.beside > 0 && $0.below < 4 && $0.pixels > 0 }
+            print("  frames ending as slivers beside the notch: \(slivers.count)")
             let rest = samples.suffix(10)
             let clean = rest.allSatisfy { $0.pixels == 0 }
             print("  resting: \(rest.map(\.pixels).max() ?? 0) px outside the notch, \(rest.map(\.drawn).max() ?? 0) px drawn at all")
-            return clean
+            return clean && (name != "close" || slivers.isEmpty)
         }
 
         for _ in 0..<6 { // several closes, so refreshes fall at different moments of the animation

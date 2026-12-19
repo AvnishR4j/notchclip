@@ -79,20 +79,17 @@ final class NotchModel {
     var closedWidth: CGFloat { geometry.hasNotch ? geometry.notchWidth + 8 : geometry.notchWidth }
     var closedHeight: CGFloat { geometry.hasNotch ? geometry.notchHeight : 26 }
 
-    /// The share of the closing animation that happens behind the notch. The island aims a little
-    /// smaller than the notch, so its edges slip behind all sides of it together and at speed,
-    /// instead of creeping the last few points in view.
-    private static let tuck: CGFloat = 0.04
-
-    private func tucked(_ notch: CGFloat, from open: CGFloat) -> CGFloat {
-        notch - (open - notch) * Self.tuck / (1 - Self.tuck)
+    /// The closed island: hidden behind the notch, or a small pill where there is no notch.
+    var closedIsland: IslandSize {
+        guard geometry.hasNotch else { return IslandSize(width: closedWidth, height: closedHeight, ear: 6, bottom: 13) }
+        // It aims a little inside the notch, so its edges slip behind it at speed instead of creeping
+        // the last few points in view. Corners rounder than the notch's own can't show beside them.
+        return IslandSize(width: geometry.notchWidth - 14, height: geometry.notchHeight - 13, ear: 0, bottom: 13)
     }
 
-    /// The closed island: hidden behind the notch, or a small pill where there is no notch.
-    var closedIsland: (width: CGFloat, height: CGFloat, ear: CGFloat, bottom: CGFloat) {
-        guard geometry.hasNotch else { return (closedWidth, closedHeight, 6, 13) }
-        // Corners rounder than the notch's own, so they can't show beside them.
-        return (tucked(geometry.notchWidth, from: openWidth), tucked(geometry.notchHeight, from: openHeight), tucked(0, from: 12), 13)
+    /// The island while it nudges after a copy.
+    var nudgedIsland: IslandSize {
+        IslandSize(width: closedWidth + 26, height: closedHeight + 3, ear: 6, bottom: geometry.hasNotch ? 10 : 13)
     }
 
     /// Clears the transient state when the panel closes.
