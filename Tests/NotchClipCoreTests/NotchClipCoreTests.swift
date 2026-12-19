@@ -130,3 +130,69 @@ import Testing
         #expect(!ScreenshotClassifier.isScreenshot(exifUserComment: nil, frontmostBundleID: nil, lastScreenshotToolActivity: nil, now: now))
     }
 }
+
+@Suite struct ClipSelectionTests {
+    let items = (0..<6).map { ClipItem(kind: $0 % 2 == 0 ? .screenshot : .text, text: "\($0)", contentKey: "\($0)") }
+    var order: [UUID] { items.map(\.id) }
+
+    @Test func clickingAddsExactlyThoseCards() {
+        var s = ClipSelection()
+        s.toggle(order[3]); s.toggle(order[0]); s.toggle(order[5])
+        #expect(s.picked(from: items).map(\.text) == ["0", "3", "5"]) // in the order shown, nothing in between
+        s.toggle(order[3])
+        #expect(s.picked(from: items).map(\.text) == ["0", "5"])
+    }
+
+    @Test func shiftClickTakesEverythingInBetween() {
+        var s = ClipSelection()
+        s.extend(to: order[1], from: nil, in: order) // the first Shift-click picks just that card
+        #expect(s.ids == [order[1]])
+        s.extend(to: order[4], from: nil, in: order)
+        #expect(s.ids == Set(order[1...4]))
+        s.toggle(order[2])
+        #expect(s.picked(from: items).map(\.text) == ["1", "3", "4"])
+    }
+
+    @Test func rangeGrowsAndShrinksFromItsAnchor() {
+        var s = ClipSelection()
+        s.extend(to: order[2], from: order[1], in: order)
+        s.extend(to: order[3], from: order[2], in: order)
+        #expect(s.ids == Set(order[1...3]))
+        s.extend(to: order[0], from: order[3], in: order)
+        #expect(s.ids == Set(order[0...1]))
+    }
+
+    @Test func rangeStaysWithinTheFilteredOrder() {
+        var s = ClipSelection()
+        let shots = items.filter { $0.kind == .screenshot }.map(\.id)
+        s.toggle(order[1]) // a text, not in the filtered list
+        s.extend(to: shots[2], from: shots[0], in: shots)
+        #expect(s.ids == Set(shots))
+        s.extend(to: order[1], from: nil, in: shots) // not in view: nothing happens
+        #expect(s.ids == Set(shots))
+    }
+
+    @Test func selectAllAndClear() {
+        var s = ClipSelection()
+        s.selectAll(order)
+        #expect(s.ids.count == 6)
+        s.clear()
+        #expect(s.isEmpty && s.anchor == nil)
+    }
+
+    @Test func draggingTakesPickedCardsOnlyFromAPickedCard() {
+        var s = ClipSelection()
+        s.toggle(order[0]); s.toggle(order[1]); s.toggle(order[2])
+        #expect(s.dragged(with: items[2], from: items).map(\.text) == ["0", "1", "2"])
+        #expect(s.dragged(with: items[4], from: items).map(\.text) == ["4"])
+        let shots = items.filter { $0.kind == .screenshot }
+        #expect(s.dragged(with: items[2], from: shots).map(\.text) == ["0", "2"]) // hidden cards stay behind
+    }
+
+    @Test func exportNames() {
+        let name = ExportName.picture(kind: .screenshot, date: Date(timeIntervalSince1970: 0), timeZone: TimeZone(identifier: "UTC")!)
+        #expect(name == "Screenshot 1970-01-01 at 00.00.00.png")
+        #expect(ExportName.unique(name, taken: []) == name)
+        #expect(ExportName.unique(name, taken: [name]) == "Screenshot 1970-01-01 at 00.00.00 2.png")
+    }
+}

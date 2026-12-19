@@ -34,8 +34,7 @@ enum CloseCheck {
         for i in 0..<8 { store.add(ClipItem(kind: .text, text: "Sample note \(i)", contentKey: "c\(i)")) }
         if let first = store.items.first { store.togglePin(first.id) }
         print("sample items: \(store.items.count)")
-        let controller = NotchController { model in AnyView(PanelView(model: model, store: store, actions: .none)) }
-        controller.model.store = store
+        let controller = NotchController(store: store) { model in AnyView(PanelView(model: model, store: store, actions: .none)) }
         controller.model.filterRowOpen = true // the tallest everyday panel
         guard controller.model.geometry.hasNotch, let host = controller.hostView else { print("no notch on this Mac"); return 1 }
         let g = controller.model.geometry

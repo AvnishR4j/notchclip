@@ -11,6 +11,7 @@ Your MacBook notch, now a clipboard history. Free, private, native Swift.
 - **Hover to open.** Move the pointer to the notch and everything you copied is there: text, links, images, files and screenshots. Move away and it closes.
 - **Type to search.** Finds text, links, file names, the source app, and words inside images and screenshots.
 - **Click to copy, or drag** a card into another app.
+- **Take several at once.** Shift-click picks a range, Command-click picks single cards. Then drag any of them, or press Command-C.
 - **Pin** what you use often, and filter by type with one click.
 - **Clear everything unpinned** in one click, with 5 seconds to undo.
 - **Keyboard control:** arrows to move, Return to copy, ⌘⌫ to delete, Esc to close.
@@ -67,6 +68,7 @@ After a build, the app binary has a few developer options:
 | `--self-test` | Checks capture, screenshots, thumbnails and text recognition, using a private clipboard |
 | `--bench` | Measures opening, closing and search speed with 500 sample items |
 | `--check-close [folder]` | Measures, on every screen refresh, anything the closing panel would leave visible outside the notch |
+| `--check-drag` | Picks and drags cards in the panel with sample items |
 | `--render-preview <folder>` | Draws the panel with sample data to PNG files |
 | `--render-media <folder>` | Draws the launch images |
 | `--render-demo <folder>` | Draws the frames of the demo above; `scripts/encode-video.swift` and `scripts/make-gif.swift` turn them into the MP4 and GIF |

@@ -47,7 +47,7 @@ Then open NotchClip normally.
   - Choose **A Folder** if your screenshots are saved as files (for example, on your Desktop), then pick that folder.
 - **"Allow pasting?"** If macOS asks whether NotchClip may paste from other apps, choose **Allow**. This is how it reads your clipboard. Nothing leaves your Mac.
 - **Where is it?** NotchClip lives in the menu bar at the top of the screen. It has no Dock icon.
-- **How to use it:** move your pointer to the notch and the panel opens. Move away and it closes. Click a card to copy it again, or drag a card into another app. Start typing to search.
+- **How to use it:** move your pointer to the notch and the panel opens. Move away and it closes. Click a card to copy it again, or drag a card into another app. To take several, Shift-click or Command-click them, then drag any of them. Start typing to search.
 - **Start automatically:** turn on **Open at Login** in NotchClip's Settings (from the menu bar icon).
 
 No notch? On Macs without a notch, NotchClip shows a small black pill at the top centre of the screen instead. Hover it the same way.

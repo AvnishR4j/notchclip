@@ -422,7 +422,7 @@ extension PanelActions {
     /// Does nothing: the demo's items can't be acted on.
     static var none: PanelActions {
         PanelActions(copy: { _ in }, togglePin: { _ in }, delete: { _ in }, reveal: { _ in },
-                     clearAll: {}, undoClear: {}, dragProvider: { _ in NSItemProvider() })
+                     clearAll: {}, undoClear: {})
     }
 }
 

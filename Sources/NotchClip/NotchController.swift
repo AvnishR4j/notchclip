@@ -43,8 +43,10 @@ final class NotchController {
     /// Keys pressed while the panel is open: (key code, characters, modifiers). Return true if handled.
     var keyHandler: ((UInt16, String, NSEvent.ModifierFlags) -> Bool)?
 
-    init(content: @escaping (NotchModel) -> AnyView) {
+    /// The panel is drawn right away, so it needs the history from the start.
+    init(store: HistoryStore, content: @escaping (NotchModel) -> AnyView) {
         self.makeContent = content
+        model.store = store
         layout()
         installMonitors()
         observeSystem()
@@ -199,7 +201,7 @@ final class NotchController {
                 guard let self else { return }
                 self.closeWork = nil
                 if self.openZone.contains(self.mouse) { return }
-                if NSEvent.pressedMouseButtons != 0 {
+                if self.model.dragging || NSEvent.pressedMouseButtons != 0 {
                     // Probably dragging a card out; wait until the button is released.
                     self.scheduleClose()
                     return

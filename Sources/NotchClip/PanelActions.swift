@@ -9,25 +9,13 @@ struct PanelActions {
     var reveal: (ClipItem) -> Void
     var clearAll: () -> Void
     var undoClear: () -> Void
-    var dragProvider: (ClipItem) -> NSItemProvider
-
-    /// Lets a card be dragged into other apps.
-    static func itemProvider(for item: ClipItem) -> NSItemProvider {
-        switch item.kind {
-        case .text:
-            return NSItemProvider(object: (item.text ?? "") as NSString)
-        case .link:
-            if let text = item.text, let url = URL(string: text) {
-                return NSItemProvider(object: url as NSURL)
-            }
-            return NSItemProvider(object: (item.text ?? "") as NSString)
-        case .image, .screenshot, .file:
-            if let path = item.filePath, let provider = NSItemProvider(contentsOf: URL(fileURLWithPath: path)) {
-                return provider
-            }
-            return NSItemProvider()
-        }
-    }
+    /// A click on a card, with the modifier keys held.
+    var click: (ClipItem, NSEvent.ModifierFlags) -> Void = { _, _ in }
+    /// The items that travel when this card is dragged.
+    var dragged: (ClipItem) -> [ClipItem] = { [$0] }
+    var dragBegan: () -> Void = {}
+    /// True when another app took the items.
+    var dragEnded: (Bool) -> Void = { _ in }
 }
 
 /// App and file icons, looked up once.

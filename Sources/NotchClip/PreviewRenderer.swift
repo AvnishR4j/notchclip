@@ -59,7 +59,7 @@ enum PreviewRenderer {
         // and dims images, so it doesn't show what the app really looks like.
         let actions = PanelActions(
             copy: { _ in }, togglePin: { _ in }, delete: { _ in }, reveal: { _ in },
-            clearAll: {}, undoClear: {}, dragProvider: { _ in NSItemProvider() })
+            clearAll: {}, undoClear: {})
         let root = NotchRootView(model: model) { PanelView(model: model, store: store, actions: actions) }
         let host = NSHostingView(rootView: root)
         host.frame = NSRect(origin: .zero, size: size)

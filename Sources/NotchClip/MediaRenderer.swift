@@ -53,7 +53,7 @@ enum MediaRenderer {
         model.store = store
         model.cardsShown = true
         let actions = PanelActions(copy: { _ in }, togglePin: { _ in }, delete: { _ in }, reveal: { _ in },
-                                   clearAll: {}, undoClear: {}, dragProvider: { _ in NSItemProvider() })
+                                   clearAll: {}, undoClear: {})
         let meeting = store.items.first { $0.contentKey == "t1" }!.id
 
         let state = SceneState()

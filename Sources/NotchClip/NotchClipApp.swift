@@ -47,6 +47,7 @@ enum NotchClipMain {
         if CommandLine.arguments.contains("--bench") {
             exit(Bench.run())
         }
+        if CommandLine.arguments.contains("--check-drag") { exit(DragCheck.run()) }
         if let index = CommandLine.arguments.firstIndex(of: "--check-close") {
             exit(CloseCheck.run(folder: CommandLine.arguments.dropFirst(index + 1).first))
         }

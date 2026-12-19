@@ -199,6 +199,19 @@ final class ClipboardWatcher {
 
     // MARK: Writing
 
+    /// Puts several items on the pasteboard together: one file per picture or file, texts joined by line.
+    func copyToPasteboard(_ items: [ClipItem]) -> Bool {
+        if items.count == 1 { return copyToPasteboard(items[0]) }
+        let writers = ClipExport.writers(for: items)
+        guard !writers.isEmpty else { return false }
+        pasteboard.clearContents()
+        let ok = pasteboard.writeObjects(writers)
+        ownChangeCount = pasteboard.changeCount
+        lastChangeCount = ownChangeCount
+        if ok { items.reversed().forEach { store.touch($0.id) } }
+        return ok
+    }
+
     /// Puts an item back on the pasteboard, without recording it again as a new copy.
     @discardableResult
     func copyToPasteboard(_ item: ClipItem) -> Bool {

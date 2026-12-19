@@ -43,9 +43,8 @@ enum Bench {
         ThumbnailCache.shared.prewarm(store.items.filter { $0.kind == .screenshot }.compactMap(\.filePath))
 
         let actions = PanelActions(copy: { _ in }, togglePin: { _ in }, delete: { _ in }, reveal: { _ in },
-                                   clearAll: {}, undoClear: {}, dragProvider: { _ in NSItemProvider() })
-        let controller = NotchController { model in AnyView(PanelView(model: model, store: store, actions: actions)) }
-        controller.model.store = store
+                                   clearAll: {}, undoClear: {})
+        let controller = NotchController(store: store) { model in AnyView(PanelView(model: model, store: store, actions: actions)) }
         let frames = FrameRecorder()
         if let view = controller.hostView { frames.attach(to: view) }
         pump(0.6)

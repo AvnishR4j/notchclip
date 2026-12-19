@@ -39,7 +39,8 @@ struct PanelView: View {
                         HStack(spacing: 6) {
                             ForEach(pinned) { item in
                                 PinnedChip(item: item, actions: actions,
-                                           copied: model.copiedID == item.id, selected: model.selectedID == item.id)
+                                           copied: isCopied(item), selected: model.selectedID == item.id,
+                                           picked: model.selection.contains(item.id))
                                     .id(item.id)
                             }
                         }
@@ -53,7 +54,8 @@ struct PanelView: View {
                         LazyHStack(spacing: 10) {
                             ForEach(Array(recent.enumerated()), id: \.element.id) { index, item in
                                 CardView(item: item, index: index, shown: model.cardsShown, actions: actions,
-                                         copied: model.copiedID == item.id, selected: model.selectedID == item.id)
+                                         copied: isCopied(item), selected: model.selectedID == item.id,
+                                         picked: model.selection.contains(item.id), picking: !model.selection.isEmpty)
                                     .id(item.id)
                             }
                         }
@@ -79,6 +81,11 @@ struct PanelView: View {
         .animation(NotchRootView<EmptyView>.spring, value: model.pendingUndoCount)
         .animation(.easeOut(duration: 0.2), value: store.items)
         .animation(.easeOut(duration: 0.15), value: model.filter)
+        .environment(\.flatRendering, staticLayout)
+    }
+
+    private func isCopied(_ item: ClipItem) -> Bool {
+        model.copiedID == item.id || (model.copiedSelection && model.selection.contains(item.id))
     }
 
     @ViewBuilder
@@ -264,7 +271,13 @@ struct CardView: View {
     let shown: Bool
     let actions: PanelActions
     let copied: Bool
+    /// Reached with the arrow keys.
     let selected: Bool
+    /// Picked to drag or copy together with others.
+    var picked = false
+    /// Some card is picked: the hover buttons step back.
+    var picking = false
+    @Environment(\.flatRendering) private var flatRendering
     private let hoverState = State(initialValue: false)
     /// Only set when rendering the launch video, to show a card as hovered.
     @Environment(\.forcedHoverID) private var forcedHoverID
@@ -279,10 +292,19 @@ struct CardView: View {
             if hovering && !copied {
                 CardMeta(item: item, onPicture: isPicture)
                     .transition(.opacity)
+            }
+            if !flatRendering { CardPointer(item: item, actions: actions) }
+            if hovering && !copied && !picking {
                 CardActions(item: item, actions: actions)
                     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
                     .padding(6)
                     .transition(.opacity)
+            }
+            if picked && !copied {
+                PickedDot()
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+                    .padding(7)
+                    .transition(.scale(scale: 0.5).combined(with: .opacity))
             }
             if copied {
                 ZStack {
@@ -298,24 +320,37 @@ struct CardView: View {
         .background(shape.fill(Color.white.opacity(0.06)))
         .clipShape(shape)
         .overlay(shape.strokeBorder(Color.white.opacity(hovering ? 0.18 : 0.08), lineWidth: 0.5))
-        .overlay(shape.inset(by: -2).strokeBorder(Color.white.opacity(selected ? 0.55 : 0), lineWidth: 1.5))
+        .overlay(shape.inset(by: -2).strokeBorder(Color.white.opacity(selected && !picked ? 0.55 : 0), lineWidth: 1.5))
+        .overlay(shape.inset(by: -2).strokeBorder(Color(nsColor: .systemBlue).opacity(picked ? 1 : 0), lineWidth: 2))
         .contentShape(shape)
         .scaleEffect(hovering ? 1.03 : 1)
         .opacity(shown ? 1 : 0)
         .offset(y: shown ? 0 : 6)
         .animation(shown ? NotchRootView<EmptyView>.spring.delay(Double(min(index, 10)) * 0.02) : nil, value: shown)
         .onHover { hoverState.wrappedValue = $0 }
-        .onTapGesture { actions.copy(item) }
-        .onDrag { actions.dragProvider(item) }
+        .accessibilityAction { actions.copy(item) }
         .contextMenu { ItemMenu(item: item, actions: actions) }
         .animation(.spring(response: 0.25, dampingFraction: 0.8), value: hovering)
+        .animation(.spring(response: 0.25, dampingFraction: 0.75), value: picked)
         .animation(.easeOut(duration: 0.18), value: copied)
         .animation(.easeOut(duration: 0.15), value: selected)
     }
 }
 
+/// The small check on a picked card.
+private struct PickedDot: View {
+    var body: some View {
+        Image(systemName: "checkmark")
+            .font(.system(size: 8, weight: .bold))
+            .foregroundStyle(.white)
+            .frame(width: 17, height: 17)
+            .background(Color(nsColor: .systemBlue), in: Circle())
+            .overlay(Circle().strokeBorder(Color.white.opacity(0.9), lineWidth: 1))
+    }
+}
+
 /// The card's content, nothing else.
-private struct CardBody: View {
+struct CardBody: View {
     let item: ClipItem
     let revealed: Bool
 
@@ -495,7 +530,11 @@ struct PinnedChip: View {
     let item: ClipItem
     let actions: PanelActions
     let copied: Bool
+    /// Reached with the arrow keys.
     let selected: Bool
+    /// Picked to drag or copy together with others.
+    var picked = false
+    @Environment(\.flatRendering) private var flatRendering
     private let hoverState = State(initialValue: false)
     private var hovering: Bool { hoverState.wrappedValue }
 
@@ -519,13 +558,15 @@ struct PinnedChip: View {
         .frame(maxWidth: 160, minHeight: NotchModel.pinnedRowHeight, maxHeight: NotchModel.pinnedRowHeight)
         .background(Color.white.opacity(hovering ? 0.11 : 0.06), in: Capsule())
         .overlay(Capsule().strokeBorder(Color.white.opacity(selected ? 0.55 : (hovering ? 0.18 : 0.08)), lineWidth: selected ? 1.5 : 0.5))
+        .overlay(Capsule().strokeBorder(Color(nsColor: .systemBlue).opacity(picked ? 1 : 0), lineWidth: 1.5))
+        .overlay { if !flatRendering { CardPointer(item: item, actions: actions) } }
         .contentShape(Capsule())
         .onHover { hoverState.wrappedValue = $0 }
-        .onTapGesture { actions.copy(item) }
-        .onDrag { actions.dragProvider(item) }
+        .accessibilityAction { actions.copy(item) }
         .contextMenu { ItemMenu(item: item, actions: actions) }
         .help("Pinned")
         .animation(.easeOut(duration: 0.12), value: hovering)
+        .animation(.easeOut(duration: 0.15), value: picked)
     }
 
     @ViewBuilder private var leading: some View {
@@ -608,7 +649,17 @@ private struct ForcedHoverKey: EnvironmentKey {
     static let defaultValue: UUID? = nil
 }
 
+/// Set where views are drawn to a picture without a window, which AppKit-backed views can't be.
+private struct FlatRenderingKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    var flatRendering: Bool {
+        get { self[FlatRenderingKey.self] }
+        set { self[FlatRenderingKey.self] = newValue }
+    }
+
     var forcedHoverID: UUID? {
         get { self[ForcedHoverKey.self] }
         set { self[ForcedHoverKey.self] = newValue }

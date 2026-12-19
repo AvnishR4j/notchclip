@@ -89,6 +89,19 @@ enum SelfTest {
             check(pasteboard.data(forType: .png) != nil, "copy back wrote image")
         }
 
+        // Several items copied together: one file per picture and file, one joined text.
+        let together = store.items.filter { $0.kind != .link }
+        let files = together.filter { $0.filePath != nil }.count
+        let exportsFrom = Date()
+        check(watcher.copyToPasteboard(together), "several items copied together")
+        let urls = pasteboard.readObjects(forClasses: [NSURL.self], options: [.urlReadingFileURLsOnly: true]) as? [URL] ?? []
+        check(files == 2 && urls.count == files && urls.allSatisfy { FileManager.default.fileExists(atPath: $0.path) }, "each picture and file arrives as a file")
+        let joined = (pasteboard.pasteboardItems ?? []).filter { !$0.types.contains(.fileURL) }.compactMap { $0.string(forType: .string) }
+        check(joined.first?.split(separator: "\n").count == together.count - files, "texts arrive joined by line")
+        watcher.poll()
+        check(store.items.count == count, "copying several isn't recorded again")
+        ClipExport.cleanUp(newerThan: exportsFrom)
+
         let removed = store.clearUnpinned()
         check(store.items.isEmpty && removed.count == count, "clear removes unpinned")
         store.restore(removed)
@@ -205,7 +218,7 @@ enum SelfTest {
         // The panel's event monitors must handle mouse moves and key presses without throwing
         // (reading keyCode from a mouse event raises an exception and used to crash the app).
         do {
-            let controller = NotchController { _ in AnyView(EmptyView()) }
+            let controller = NotchController(store: store) { _ in AnyView(EmptyView()) }
             let window = NSApp.windows.first?.windowNumber ?? 0
             let move = NSEvent.mouseEvent(with: .mouseMoved, location: NSPoint(x: 10, y: 10), modifierFlags: [], timestamp: 0,
                                           windowNumber: window, context: nil, eventNumber: 0, clickCount: 0, pressure: 0)!

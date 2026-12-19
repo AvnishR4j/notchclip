@@ -20,15 +20,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         NSApp.setActivationPolicy(.accessory)
         store.load()
         store.applyAutoClear()
+        ClipExport.cleanUp(olderThan: 24 * 3600)
 
         let clipboard = ClipboardWatcher(store: store)
         self.clipboard = clipboard
         let store = self.store
         let actions = makeActions()
-        let notch = NotchController { model in
+        let notch = NotchController(store: store) { model in
             AnyView(PanelView(model: model, store: store, actions: actions))
         }
-        notch.model.store = store
         notch.onClose = { [weak self] in self?.panelDidClose() }
         notch.keyHandler = { [weak self] code, characters, flags in
             self?.handleKey(code: code, characters: characters, flags: flags) ?? false
@@ -56,7 +56,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         // Auto-clear runs at launch (above) and then hourly.
         let timer = Timer(timeInterval: 3600, repeats: true) { [weak self] _ in
-            MainActor.assumeIsolated { self?.store.applyAutoClear() }
+            MainActor.assumeIsolated {
+                self?.store.applyAutoClear()
+                ClipExport.cleanUp(olderThan: 24 * 3600)
+            }
         }
         timer.tolerance = 300
         RunLoop.main.add(timer, forMode: .common)
@@ -86,15 +89,57 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         PanelActions(
             copy: { [weak self] item in self?.copy(item) },
             togglePin: { [weak self] item in self?.store.togglePin(item.id) },
-            delete: { [weak self] item in self?.store.remove(item.id) },
+            delete: { [weak self] item in
+                if let model = self?.notch?.model, model.selection.contains(item.id) { model.selection.toggle(item.id) }
+                self?.store.remove(item.id)
+            },
             reveal: { item in
                 guard let path = item.filePath else { return }
                 NSWorkspace.shared.activateFileViewerSelecting([URL(fileURLWithPath: path)])
             },
             clearAll: { [weak self] in self?.clearUnpinned() },
             undoClear: { [weak self] in self?.undoClear() },
-            dragProvider: { item in PanelActions.itemProvider(for: item) }
+            click: { [weak self] item, flags in self?.click(item, flags) },
+            dragged: { [weak self] item in
+                guard let model = self?.notch?.model else { return [item] }
+                return model.selection.dragged(with: item, from: model.visibleItems)
+            },
+            dragBegan: { [weak self] in self?.notch?.model.dragging = true },
+            dragEnded: { [weak self] taken in
+                guard let model = self?.notch?.model else { return }
+                model.dragging = false
+                if taken { model.selection.clear() }
+            }
         )
+    }
+
+    /// Shift-click picks a range, Command-click a single card; a plain click copies, as always.
+    private func click(_ item: ClipItem, _ flags: NSEvent.ModifierFlags) {
+        guard let model = notch?.model else { return }
+        if flags.contains(.shift) {
+            model.selection.extend(to: item.id, from: model.selectedID, in: model.visibleItems.map(\.id))
+            model.selectedID = nil
+        } else if flags.contains(.command) {
+            model.selection.toggle(item.id)
+            model.selectedID = nil
+        } else {
+            model.selection.clear()
+            copy(item)
+        }
+    }
+
+    /// Copies every picked card. Returns false when none is picked.
+    private func copySelection() -> Bool {
+        guard let notch else { return false }
+        let items = notch.model.selection.picked(from: notch.model.visibleItems)
+        guard !items.isEmpty else { return false }
+        guard clipboard?.copyToPasteboard(items) == true else {
+            NSSound.beep()
+            return true
+        }
+        notch.model.copiedSelection = true
+        closeSoon()
+        return true
     }
 
     private func copy(_ item: ClipItem) {
@@ -103,6 +148,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             return
         }
         notch.model.copiedID = item.id
+        closeSoon()
+    }
+
+    private func closeSoon() {
         closeAfterCopy?.cancel()
         let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated { self?.notch?.close() }
@@ -140,6 +189,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if !pendingClear.isEmpty {
             store.purgeFiles(of: pendingClear)
             pendingClear = []
+            ClipExport.cleanUp(olderThan: 0)
         }
         notch?.model.pendingUndoCount = nil
     }
@@ -151,7 +201,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         guard let model = notch?.model, model.isOpen else { return false }
         let command = flags.contains(.command)
         switch code {
-        case 53: // Escape: clear search first; returning false lets the panel close.
+        case 53: // Escape: drop the picked cards, then the search; returning false lets the panel close.
+            if !model.selection.isEmpty {
+                model.selection.clear()
+                return true
+            }
             if model.searchActive {
                 model.query = ""
                 model.searchActive = false
@@ -159,19 +213,20 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             return false
         case 123, 126: // left, up
-            moveSelection(by: -1)
+            moveSelection(by: -1, extending: flags.contains(.shift))
             return true
         case 124, 125: // right, down
-            moveSelection(by: 1)
+            moveSelection(by: 1, extending: flags.contains(.shift))
             return true
         case 36, 76: // Return, Enter
-            if let item = selectedOrFirst() { copy(item) }
+            if !copySelection(), let item = selectedOrFirst() { copy(item) }
             return true
         case 51, 117: // Delete, Forward Delete
             if command {
                 if let id = model.selectedID, let item = store.item(id) {
                     moveSelection(by: 1)
                     if model.selectedID == id { model.selectedID = nil }
+                    if model.selection.contains(id) { model.selection.toggle(id) }
                     store.remove(item.id)
                 }
                 return true
@@ -187,6 +242,12 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         if command {
             switch characters.lowercased() {
+            case "a":
+                model.selection.selectAll(model.visibleItems.map(\.id))
+                return true
+            case "c":
+                if !copySelection(), let id = model.selectedID, let item = store.item(id) { copy(item) }
+                return true
             case "f":
                 model.searchActive = true
                 return true
@@ -214,13 +275,15 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         return true
     }
 
-    private func moveSelection(by step: Int) {
+    private func moveSelection(by step: Int, extending: Bool = false) {
         guard let model = notch?.model else { return }
         let items = model.visibleItems
         guard !items.isEmpty else { return }
         let current = model.selectedID.flatMap { id in items.firstIndex { $0.id == id } }
         let next = current.map { min(max($0 + step, 0), items.count - 1) } ?? (step > 0 ? 0 : items.count - 1)
+        let previous = model.selectedID
         model.selectedID = items[next].id
+        if extending { model.selection.extend(to: items[next].id, from: previous, in: items.map(\.id)) }
     }
 
     private func selectedOrFirst() -> ClipItem? {

@@ -15,13 +15,20 @@ final class NotchModel {
 
     /// Search appears only on demand: typing, or the magnifier in the left ear.
     var searchActive = false
-    var query = ""
+    var query = "" { didSet { if query != oldValue { selection.clear() } } }
     /// The icon filter row, shown from the right ear.
     var filterRowOpen = false
-    var filter: ClipFilter = .all
+    var filter: ClipFilter = .all { didSet { if filter != oldValue { selection.clear() } } }
     /// Keyboard selection (arrow keys).
     var selectedID: UUID?
     var copiedID: UUID?
+    /// Cards picked with Shift- or Command-click, to drag or copy together.
+    /// Showing other cards drops the picks, so nothing hidden is ever taken along.
+    var selection = ClipSelection()
+    /// All picked cards were just copied.
+    var copiedSelection = false
+    /// A drag out of the panel is under way.
+    var dragging = false
     /// Number of items in a clear that can still be undone.
     var pendingUndoCount: Int?
 
@@ -83,5 +90,7 @@ final class NotchModel {
         // The filter row and chosen filter are kept, so the panel reopens as you left it.
         selectedID = nil
         copiedID = nil
+        selection.clear()
+        copiedSelection = false
     }
 }
