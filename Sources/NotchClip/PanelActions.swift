@@ -49,7 +49,11 @@ enum RelativeTime {
         return f
     }()
 
-    static func string(for date: Date, now: Date = Date()) -> String {
+    /// Set only while drawing the demo.
+    static var frozen: Date?
+
+    static func string(for date: Date, now: Date? = nil) -> String {
+        let now = now ?? frozen ?? Date()
         if now.timeIntervalSince(date) < 45 { return "now" }
         return formatter.localizedString(for: date, relativeTo: now)
     }

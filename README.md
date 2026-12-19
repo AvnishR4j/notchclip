@@ -2,7 +2,7 @@
 
 Your MacBook notch, now a clipboard history. Free, private, native Swift.
 
-[![Demo: copying a line of text, opening the panel from the notch, searching for "invoice", switching filters and copying a card](docs/demo-hero.gif)](https://github.com/AvnishR4j/notchclip/blob/main/docs/demo.mp4)
+[![Demo: opening the panel from the notch, searching for "invoice" and copying the result, then picking four screenshots with Shift-click and Command-click and dragging them onto the desktop as separate files](docs/demo-hero.gif)](https://github.com/AvnishR4j/notchclip/blob/main/docs/demo.mp4)
 
 <sub>Click for the sharper 60 fps video. The demo is drawn from the app's own views and animation timings, with made-up items.</sub>
 
@@ -11,10 +11,11 @@ Your MacBook notch, now a clipboard history. Free, private, native Swift.
 - **Hover to open.** Move the pointer to the notch and everything you copied is there: text, links, images, files and screenshots. Move away and it closes.
 - **Type to search.** Finds text, links, file names, the source app, and words inside images and screenshots.
 - **Click to copy, or drag** a card into another app.
-- **Take several at once.** Shift-click picks a range, Command-click picks single cards. Then drag any of them, or press Command-C.
+- **Take several at once.** Shift-click picks a range, Command-click picks single cards. Then drag any of them to take them all, as separate files. Command-A picks everything shown, Command-C copies the picks.
 - **Pin** what you use often, and filter by type with one click.
 - **Clear everything unpinned** in one click, with 5 seconds to undo.
 - **Keyboard control:** arrows to move, Return to copy, ⌘⌫ to delete, Esc to close.
+- **Check for Updates…** in the menu bar icon's menu opens the download page in your browser.
 
 ![The NotchClip panel open under the MacBook notch, showing a text note, a screenshot, a link and an image](docs/hero.png)
 
@@ -41,6 +42,8 @@ Needs macOS 15.4 or later, on Apple silicon or Intel. It's best on a MacBook wit
 You only do this once. The warning appears because NotchClip isn't notarized, which needs a paid Apple Developer account. If you'd rather not bypass it, build the app yourself from this code. More help is in [INSTALL.md](dist/INSTALL.md).
 
 Please download only from this repository's releases page.
+
+What changed in each version is in the [changelog](CHANGELOG.md).
 
 ## Build from source
 

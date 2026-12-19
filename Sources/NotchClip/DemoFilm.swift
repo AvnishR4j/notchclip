@@ -11,7 +11,7 @@ import SwiftUI
 @MainActor
 enum DemoFilm {
     static let fps = 60.0
-    static let duration = 15.6
+    static let duration = 17.7
     /// The part of the screen in view, in screen points, and how much larger it is drawn.
     static let stage = CGSize(width: 960, height: 540)
     static let zoom: CGFloat = 2
@@ -84,6 +84,7 @@ struct DemoValue {
             return from + (to - from) * Self.bezier(min(1, t / length))
         case .spring(let response, let damping):
             let w0 = 2 * Double.pi / response, decay = damping * w0
+            if damping >= 1 { return to + exp(-w0 * t) * (from - to + (speed + w0 * (from - to)) * t) }
             let wd = w0 * (1 - damping * damping).squareRoot()
             let a = from - to, b = (speed + decay * a) / wd
             return to + exp(-decay * t) * (a * cos(wd * t) + b * sin(wd * t))
@@ -143,12 +144,14 @@ struct DemoShot {
 
 // MARK: - Simulation
 
-struct DemoCard { var x = 0.0, shown = 0.0, rise = 0.0, hover = 0.0, copied = 0.0 }
+struct DemoCard { var x = 0.0, shown = 0.0, rise = 0.0, hover = 0.0, copied = 0.0, picked = 0.0 }
+/// A picture being dragged out, or lying on the desktop.
+struct DemoFile { let item: ClipItem; var center = CGPoint.zero, size = 1.0, landed = 0.0, opacity = 0.0 }
 
 /// Everything one frame needs.
 struct DemoFrameState {
     var camera = DemoShot()
-    var open = 0.0, content = 0.0, height = 32.0, pulse = 0.0
+    var open = 0.0, height = 32.0, picking = false
     var search = 0.0, filters = 0.0, pinned = 1.0, query = "", caret = 1.0
     var rowY: (search: Double, filter: Double, pinned: Double, cards: Double) = (0, 0, 0, 0)
     var cards: [UUID: DemoCard] = [:]
@@ -156,6 +159,7 @@ struct DemoFrameState {
     var filterGlow = [Double](repeating: 0, count: 6)
     var filterPick = [Double](repeating: 0, count: 6)
     var pointer = CGPoint.zero, press = 0.0, iBeam = false
+    var files: [DemoFile] = [], badge = 0.0, shift = 0.0, command = 0.0
     var selection = 0.0, selectionFade = 1.0, editFlash = 0.0
 }
 
@@ -164,7 +168,7 @@ struct DemoFrameState {
 final class DemoSimulation {
     private let items: [ClipItem]
     private var chipWidths: [UUID: Double] = [:]
-    private static let spring = DemoCurve.spring(0.28, 0.86), closeSpring = DemoCurve.spring(0.22, 0.9)
+    private static let spring = DemoCurve.spring(0.28, 0.86), closeSpring = DemoCurve.spring(0.26, 1)
     private static let hoverSpring = DemoCurve.spring(0.25, 0.8)
     static let width: CGFloat = 520
     static var left: CGFloat { 480 - width / 2 - 12 }
@@ -194,35 +198,44 @@ final class DemoSimulation {
         let moves = [
             DemoMove(start: 0.4, end: 1.15, to: lineStart, bend: -0.06),
             DemoMove(start: 1.28, end: 1.98, to: lineEnd, bend: 0),
-            DemoMove(start: 2.75, end: 3.5, to: CGPoint(x: 486, y: top + 17), bend: -0.1),
-            DemoMove(start: 4.05, end: 4.6, to: card(1, 36), bend: 0.12),
-            DemoMove(start: 7.05, end: 7.65, to: Self.earCenter(0).applying(.init(translationX: 2, y: 2)), bend: 0.1),
-            DemoMove(start: 8.15, end: 8.8, to: Self.earCenter(1).applying(.init(translationX: 1, y: 2)), bend: -0.07),
-            DemoMove(start: 9.2, end: 9.78, to: filterIcon(2), bend: 0.07),
-            DemoMove(start: 10.5, end: 10.75, to: filterIcon(3), bend: 0.1),
-            DemoMove(start: 11.5, end: 11.75, to: filterIcon(4), bend: 0.1),
-            DemoMove(start: 12.5, end: 12.98, to: card(0, 34).applying(.init(translationX: 24, y: 16)), bend: -0.12),
-            DemoMove(start: 13.75, end: 14.7, to: home, bend: 0.08),
+            DemoMove(start: 2.55, end: 3.3, to: CGPoint(x: 486, y: top + 17), bend: -0.1),
+            DemoMove(start: 3.8, end: 4.35, to: card(1, 50), bend: 0.12),
+            // Copied and closed; a short way off, then back for more.
+            DemoMove(start: 6.95, end: 7.6, to: CGPoint(x: 548, y: 262), bend: -0.1),
+            DemoMove(start: 7.85, end: 8.4, to: CGPoint(x: 492, y: top + 17), bend: -0.1),
+            DemoMove(start: 8.65, end: 9.15, to: Self.earCenter(1).applying(.init(translationX: 1, y: 2)), bend: -0.07),
+            DemoMove(start: 9.45, end: 10.0, to: filterIcon(4), bend: 0.07),
+            DemoMove(start: 10.5, end: 10.95, to: card(0, 34).applying(.init(translationX: 8, y: 6)), bend: 0.12),
+            DemoMove(start: 11.45, end: 11.95, to: card(2, 34), bend: 0.1),
+            DemoMove(start: 12.35, end: 12.75, to: card(3, 34).applying(.init(translationX: -14, y: 4)), bend: 0.12),
+            DemoMove(start: 13.6, end: 14.75, to: CGPoint(x: 846, y: 258), bend: 0.1),
+            DemoMove(start: 15.35, end: 16.35, to: home, bend: -0.08),
         ]
-        let keys: [(Double, String)] = [(5.45, "i"), (5.58, "in"), (5.7, "inv"), (5.86, "invo"), (5.97, "invoi"), (6.1, "invoic"), (6.25, "invoice")]
-        let presses = [(1.22, 2.02), (7.78, 7.87), (8.93, 9.02), (9.88, 9.97), (10.88, 10.97), (11.98, 12.07), (13.15, 13.24), (14.85, 14.94)]
+        let keys: [(Double, String)] = [(4.95, "i"), (5.08, "in"), (5.2, "inv"), (5.36, "invo"), (5.47, "invoi"), (5.6, "invoic"), (5.75, "invoice")]
+        // The long press is the drag.
+        let presses = [(1.22, 2.02), (6.5, 6.59), (9.25, 9.34), (10.1, 10.19), (11.1, 11.19), (12.08, 12.17), (12.92, 13.01), (13.45, 14.9), (16.6, 16.69)]
+        let shiftHeld = 10.95..<12.32, commandHeld = 12.55..<13.2
+        // Where the files land on the desktop.
+        let spots = (0..<4).map { CGPoint(x: 868, y: 102 + Double($0) * 92) }
         // Camera: time, scale, centre (it eases between these).
         let shots: [(Double, Double, CGPoint)] = [
-            (0, 1.0, CGPoint(x: 480, y: 270)), (0.5, 1.0, CGPoint(x: 480, y: 270)), (2.1, 1.22, CGPoint(x: 470, y: 0)), (2.6, 1.22, CGPoint(x: 470, y: 0)),
-            (3.6, 1.38, CGPoint(x: 480, y: 0)), (5.3, 1.38, CGPoint(x: 480, y: 0)), (6.6, 1.46, CGPoint(x: 462, y: 0)),
-            (7.2, 1.46, CGPoint(x: 462, y: 0)), (8.8, 1.38, CGPoint(x: 480, y: 0)), (12.2, 1.4, CGPoint(x: 476, y: 0)),
-            (13.2, 1.4, CGPoint(x: 476, y: 0)), (15.2, 1.0, CGPoint(x: 480, y: 270)), (16, 1.0, CGPoint(x: 480, y: 270)),
+            (0, 1.0, CGPoint(x: 480, y: 270)), (0.5, 1.0, CGPoint(x: 480, y: 270)), (2.0, 1.22, CGPoint(x: 470, y: 0)), (2.4, 1.22, CGPoint(x: 470, y: 0)),
+            (3.4, 1.38, CGPoint(x: 480, y: 0)), (4.8, 1.38, CGPoint(x: 480, y: 0)), (6.0, 1.46, CGPoint(x: 470, y: 0)),
+            (6.6, 1.46, CGPoint(x: 470, y: 0)), (8.4, 1.38, CGPoint(x: 480, y: 0)), (13.3, 1.4, CGPoint(x: 480, y: 0)),
+            (14.7, 1.0, CGPoint(x: 480, y: 270)), (18, 1.0, CGPoint(x: 480, y: 270)),
         ]
 
         // App state.
         var isOpen = false, searchActive = false, query = "", filterRow = false, filter = ClipFilter.all
-        var copied: UUID?, hovered: UUID?, closeAt: Double?, outsideSince: Double?, pulseOff: Double?, shownReset: Double?
+        var copied: UUID?, hovered: UUID?, closeAt: Double?, outsideSince: Double?, shownReset: Double?
+        var order = items, chosen = ClipSelection(), dragging: [ClipItem] = []
         // Moving values.
-        var open = DemoValue(0), content = DemoValue(0), height = DemoValue(32), pulse = DemoValue(0), press = DemoValue(0)
+        var open = DemoValue(0), height = DemoValue(32), press = DemoValue(0)
         var search = DemoValue(0), filters = DemoValue(0), pinnedRow = DemoValue(1)
         var ySearch = DemoValue(0), yFilter = DemoValue(0), yPinned = DemoValue(0), yCards = DemoValue(0)
         var x: [UUID: DemoValue] = [:], shown: [UUID: DemoValue] = [:], rise: [UUID: DemoValue] = [:]
-        var hover: [UUID: DemoValue] = [:], check: [UUID: DemoValue] = [:]
+        var hover: [UUID: DemoValue] = [:], check: [UUID: DemoValue] = [:], ring: [UUID: DemoValue] = [:]
+        var gather = DemoValue(0), land = DemoValue(0), badge = DemoValue(0), files = DemoValue(0), shift = DemoValue(0), command = DemoValue(0)
         var ears = [DemoValue](repeating: DemoValue(0), count: 3)
         var glow = [DemoValue](repeating: DemoValue(0), count: 6), pick = glow
         pick[0] = DemoValue(1)
@@ -230,14 +243,14 @@ final class DemoSimulation {
 
         for item in items {
             x[item.id] = DemoValue(0); shown[item.id] = DemoValue(1); rise[item.id] = DemoValue(0)
-            hover[item.id] = DemoValue(0); check[item.id] = DemoValue(0)
+            hover[item.id] = DemoValue(0); check[item.id] = DemoValue(0); ring[item.id] = DemoValue(0)
         }
 
         func layout(_ t: Double, _ curve: DemoCurve, heightCurve: DemoCurve = DemoSimulation.spring) {
-            let visible = items.filter { HistoryLogic.matches($0, query: query, filter: filter) }
+            let visible = order.filter { HistoryLogic.matches($0, query: query, filter: filter) }
             var chipX = 0.0, index = 0
             var pinnedVisible = false, cardsVisible = false
-            for item in items {
+            for item in order {
                 let here = visible.contains { $0.id == item.id }
                 let hidden = shown[item.id]!.target == 0
                 if here {
@@ -269,8 +282,8 @@ final class DemoSimulation {
             guard isOpen else { return }
             isOpen = false; closeAt = nil; shownReset = t + 0.3
             open.go(to: 0, Self.closeSpring, at: t)
-            content.go(to: 0, Self.closeSpring, at: t)
             for id in check.keys { check[id]!.go(to: 0, .easeOut(0.18), at: t) }
+            if let id = copied, let i = order.firstIndex(where: { $0.id == id }) { order.insert(order.remove(at: i), at: order.firstIndex { !$0.pinned }!) }
             copied = nil
             searchActive = false; query = ""
         }
@@ -291,15 +304,12 @@ final class DemoSimulation {
                 let speed = hypot(pointer.x - lastPointer.x, pointer.y - lastPointer.y) * DemoFilm.fps * Double(steps)
                 lastPointer = pointer
 
-                // Copying in the other app makes the closed island nudge.
+                // Copying in the other app flashes its Edit menu.
                 if t >= 2.3, !copyDone {
                     copyDone = true
                     edit.go(to: 1, .snap, at: t)
-                    pulse.go(to: 1, .spring(0.28, 0.55), at: t + 0.04)
-                    pulseOff = t + 0.49
                 }
                 if t >= 2.44 { edit.go(to: 0, .easeOut(0.1), at: t) }
-                if let off = pulseOff, t >= off { pulse.go(to: 0, .spring(0.28, 0.55), at: t); pulseOff = nil }
 
                 // Opening and closing, by the controller's rules.
                 let closedZone = CGRect(x: 480 - 193.0 / 2 - 20, y: top - 2, width: 233, height: 42)
@@ -307,19 +317,19 @@ final class DemoSimulation {
                 if !isOpen, copied == nil, closedZone.contains(pointer), speed < 1400 {
                     isOpen = true
                     open.go(to: 1, Self.spring, at: t)
-                    content.go(to: 1, Self.spring, at: t)
                     for item in items { rise[item.id] = DemoValue(0) }
-                    for (i, item) in items.filter({ !$0.pinned }).enumerated() {
+                    for (i, item) in order.filter({ !$0.pinned }).enumerated() {
                         rise[item.id]!.go(to: 1, Self.spring, at: t, delay: Double(min(i, 10)) * 0.02)
                     }
                 } else if isOpen {
-                    if openZone.contains(pointer) { outsideSince = nil }
+                    if openZone.contains(pointer) || !dragging.isEmpty { outsideSince = nil }
                     else if outsideSince == nil { outsideSince = t }
                     if let since = outsideSince, t - since >= 0.18 { close(t); outsideSince = nil }
                 }
                 if let at = closeAt, t >= at { close(t) }
                 if let at = shownReset, t >= at, !isOpen {
                     shownReset = nil
+                    layout(t, .snap, heightCurve: .snap)
                     for item in items { rise[item.id] = DemoValue(0) }
                 }
 
@@ -335,7 +345,7 @@ final class DemoSimulation {
                 // Hover.
                 let local = CGPoint(x: pointer.x - Self.left, y: pointer.y - top)
                 hovered = nil
-                if isOpen {
+                if isOpen, dragging.isEmpty {
                     for item in items where !item.pinned && shown[item.id]!.target == 1 {
                         let rect = CGRect(x: 27 + x[item.id]!.target, y: yCards.target, width: 112, height: 104)
                         if rect.contains(local) { hovered = item.id }
@@ -366,21 +376,40 @@ final class DemoSimulation {
                         filter = filter.tapping(ClipFilter.allCases[i])
                         layout(t, .easeOut(0.15))
                         for k in 0..<6 { pick[k].go(to: ClipFilter.allCases[k] == filter ? 1 : 0, .easeOut(0.12), at: t) }
+                    } else if let id = hovered, shiftHeld.contains(t) || commandHeld.contains(t) {
+                        let cards = order.filter { !$0.pinned && shown[$0.id]!.target == 1 }.map(\.id)
+                        if shiftHeld.contains(t) { chosen.extend(to: id, from: nil, in: cards) } else { chosen.toggle(id) }
+                        for card in cards { ring[card]!.go(to: chosen.contains(card) ? 1 : 0, Self.hoverSpring, at: t) }
+                    } else if let id = hovered, chosen.contains(id) {
+                        dragging = order.filter { chosen.contains($0.id) }
+                        gather.go(to: 1, .spring(0.42, 0.9), at: t, delay: 0.17)
+                        files.go(to: 1, .easeOut(0.12), at: t, delay: 0.17)
+                        badge.go(to: 1, .easeOut(0.15), at: t, delay: 0.3)
                     } else if let id = hovered {
                         copied = id
                         check[id]!.go(to: 1, .easeOut(0.18), at: t)
                         closeAt = t + 0.15
                     } else if !isOpen, t > 14 {
                         selection.go(to: 0, .easeOut(0.12), at: t)
+                        files.go(to: 0, .easeOut(0.35), at: t, delay: 0.25)
                     }
                 }
+                if !down, pressed, !dragging.isEmpty {
+                    dragging = []
+                    chosen.clear()
+                    for id in ring.keys { ring[id]!.go(to: 0, Self.hoverSpring, at: t) }
+                    land.go(to: 1, .spring(0.45, 0.85), at: t)
+                    badge.go(to: 0, .easeOut(0.12), at: t)
+                }
+                command.go(to: commandHeld.contains(t) ? 1 : 0, .easeOut(0.15), at: t)
+                shift.go(to: shiftHeld.contains(t) ? 1 : 0, .easeOut(0.15), at: t)
                 pressed = down
                 press.go(to: down ? 1 : 0, .easeOut(0.09), at: t)
 
                 guard sub == 0 else { continue }
                 var s = DemoFrameState()
                 s.camera = Self.camera(shots, at: t)
-                s.open = open.at(t); s.content = content.at(t); s.height = height.at(t); s.pulse = pulse.at(t)
+                s.open = open.at(t); s.height = height.at(t)
                 s.search = search.at(t); s.filters = filters.at(t); s.pinned = pinnedRow.at(t)
                 s.query = query
                 // The caret stays lit while typing, then breathes.
@@ -389,7 +418,22 @@ final class DemoSimulation {
                 s.rowY = (ySearch.at(t), yFilter.at(t), yPinned.at(t), yCards.at(t))
                 for item in items {
                     s.cards[item.id] = DemoCard(x: x[item.id]!.at(t), shown: shown[item.id]!.at(t), rise: rise[item.id]!.at(t),
-                                                hover: hover[item.id]!.at(t), copied: check[item.id]!.at(t))
+                                                hover: hover[item.id]!.at(t), copied: check[item.id]!.at(t), picked: ring[item.id]!.at(t))
+                }
+                s.picking = !chosen.isEmpty
+                s.shift = shift.at(t); s.command = command.at(t); s.badge = badge.at(t)
+                if files.at(t) > 0.001 {
+                    // The pile gathers from the cards under the pointer, then spreads out where it's dropped.
+                    let hand = t < 14.91 ? pointer : CGPoint(x: 846, y: 258)
+                    let pictures = items.filter { $0.kind == .screenshot }.prefix(4), g = gather.at(t), l = land.at(t)
+                    s.files = pictures.enumerated().map { i, item in
+                        let home = CGPoint(x: Self.left + 27 + Double(i) * 122 + 56, y: top + 68 + 52)
+                        let back = Double(3 - i) * 5
+                        let pile = CGPoint(x: hand.x + back, y: hand.y - back)
+                        func mix(_ a: CGFloat, _ b: CGFloat, _ p: Double) -> CGFloat { a + (b - a) * p }
+                        return DemoFile(item: item, center: CGPoint(x: mix(mix(home.x, pile.x, g), spots[i].x, l), y: mix(mix(home.y, pile.y, g), spots[i].y, l)),
+                                        size: 1 - 0.46 * l, landed: l, opacity: files.at(t))
+                    }
                 }
                 s.ears = ears.map { $0.at(t) }
                 s.filterGlow = glow.map { $0.at(t) }; s.filterPick = pick.map { $0.at(t) }
@@ -459,6 +503,27 @@ private struct DemoStage: View {
             DemoIsland(items: items, state: s)
                 .frame(width: 960, alignment: .top)
                 .offset(y: DemoFilm.displayTop)
+            ForEach(s.files, id: \.item.id) { file in
+                DemoFileView(file: file).position(file.center).opacity(file.opacity)
+            }
+            if s.badge > 0.001 {
+                Text("4")
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 19, height: 19)
+                    .background(Circle().fill(Color(red: 0.93, green: 0.23, blue: 0.2)))
+                    .opacity(s.badge)
+                    .position(x: s.pointer.x + 20, y: s.pointer.y + 22)
+            }
+            ForEach([("shift", s.shift), ("command", s.command)].filter { $0.1 > 0.001 }, id: \.0) { symbol, shown in
+                Image(systemName: symbol)
+                    .font(.system(size: 11, weight: .semibold)).foregroundStyle(.white)
+                    .frame(width: 24, height: 22)
+                    .background(RoundedRectangle(cornerRadius: 6, style: .continuous).fill(Color(white: 0.2)))
+                    .overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(.white.opacity(0.3), lineWidth: 0.5))
+                    .shadow(color: .black.opacity(0.4), radius: 3, y: 1)
+                    .opacity(shown)
+                    .position(x: s.pointer.x + 26, y: s.pointer.y + 24)
+            }
             DemoPointer(iBeam: s.iBeam, press: s.press)
                 .offset(x: s.pointer.x, y: s.pointer.y)
         }
@@ -467,6 +532,32 @@ private struct DemoStage: View {
         .scaleEffect(DemoFilm.zoom, anchor: .topLeading)
         .frame(width: 960 * DemoFilm.zoom, height: 540 * DemoFilm.zoom, alignment: .topLeading)
         .environment(\.colorScheme, .dark)
+        .environment(\.flatRendering, true)
+    }
+}
+
+/// A card in the hand, turning into a file on the desktop.
+private struct DemoFileView: View {
+    let file: DemoFile
+
+    var body: some View {
+        let landed = min(max(file.landed, 0), 1)
+        let shape = RoundedRectangle(cornerRadius: 14 - 6 * landed, style: .continuous)
+        CardBody(item: file.item, revealed: false)
+            .frame(width: 112, height: 104)
+            .clipShape(shape)
+            .overlay(shape.strokeBorder(.white.opacity(0.2), lineWidth: 0.5))
+            .shadow(color: .black.opacity(0.35), radius: 8 - 4 * landed, y: 3)
+            .scaleEffect(file.size)
+            .overlay(alignment: .bottom) {
+                Text(ExportName.picture(kind: file.item.kind, date: file.item.date))
+                    .font(.system(size: 11, weight: .medium)).foregroundStyle(.white)
+                    .lineLimit(1).truncationMode(.middle)
+                    .shadow(color: .black.opacity(0.6), radius: 1.5, y: 0.5)
+                    .frame(width: 124)
+                    .offset(y: -6)
+                    .opacity(landed * landed)
+            }
     }
 }
 
@@ -476,21 +567,15 @@ private struct DemoIsland: View {
     let state: DemoFrameState
 
     var body: some View {
-        let p = state.open, q = min(max(p, 0), 1)
-        let ear = 6 + 6 * p, bottom = 10 + 12 * p
-        let width = 193 + 26 * state.pulse * (1 - q) + (520 - 193) * p + ear * 2
-        let height = max(32, 32 + 3 * state.pulse * (1 - q) + (state.height - 32) * p)
-        let shape = IslandShape(ear: ear, bottomRadius: bottom)
         ZStack(alignment: .top) {
-            shape.fill(Color.black)
+            // The notch itself, then the app's own island coming out from behind it.
+            IslandShape(ear: 6, bottomRadius: 10).fill(Color.black).frame(width: 197, height: 32)
             panel
-                .frame(width: 544, height: 320, alignment: .topLeading)
-                .scaleEffect(0.96 + 0.04 * state.content, anchor: .top)
-                .opacity(state.content)
+                .frame(width: 544, height: state.height, alignment: .topLeading)
+                .scaleEffect(0.96 + 0.04 * state.open, anchor: .top)
+                .modifier(IslandOutline(openness: state.open, openHeight: state.height, openWidth: 520,
+                                        closedWidth: 185, closedHeight: 32, behindNotch: true))
         }
-        .frame(width: width, height: height, alignment: .top)
-        .clipShape(shape)
-        .background(shape.fill(Color.black).shadow(color: .black.opacity(0.45 * q), radius: 20, y: 8))
     }
 
     private var panel: some View {
@@ -551,8 +636,9 @@ private struct DemoIsland: View {
     private func card(_ item: ClipItem) -> some View {
         let c = state.cards[item.id]!
         let scale = 1 + 0.03 * c.hover
-        func look(hovered: Bool, copied: Bool) -> some View {
-            CardView(item: item, index: 0, shown: true, actions: .none, copied: copied, selected: false)
+        func look(hovered: Bool, copied: Bool, picked: Bool = false) -> some View {
+            CardView(item: item, index: 0, shown: true, actions: .none, copied: copied, selected: false,
+                     picked: picked, picking: picked || state.picking)
                 .environment(\.forcedHoverID, hovered ? item.id : nil)
                 .background(RoundedRectangle(cornerRadius: 14, style: .continuous).fill(Color.black).scaleEffect(hovered ? 1.03 : 1))
                 .compositingGroup()
@@ -562,6 +648,13 @@ private struct DemoIsland: View {
             look(hovered: false, copied: false)
             look(hovered: true, copied: false).opacity(min(max(c.hover, 0), 1))
             look(hovered: true, copied: true).opacity(min(max(c.copied, 0), 1))
+            if c.picked > 0.001 {
+                ZStack {
+                    look(hovered: false, copied: false, picked: true)
+                    look(hovered: true, copied: false, picked: true).opacity(min(max(c.hover, 0), 1))
+                }
+                .opacity(min(max(c.picked, 0), 1))
+            }
         }
         .frame(width: 112, height: 104)
         .opacity(c.shown * min(max(c.rise, 0), 1))
@@ -759,19 +852,22 @@ enum DemoArt {
             ThumbnailCache.shared.preload(image, for: path)
             return path
         }
-        func ago(_ minutes: Double) -> Date { Date().addingTimeInterval(-minutes * 60 - 5) }
+        // Time stands still at Monday 9:41, as in the menu bar.
+        let now = Calendar.current.date(from: DateComponents(year: 2026, month: 12, day: 14, hour: 9, minute: 41, second: 20))!
+        RelativeTime.frozen = now
+        func ago(_ minutes: Double) -> Date { now.addingTimeInterval(-minutes * 60 - 5) }
         let invoice = picture("Screenshot 1.png", drawInvoice), code = picture("Screenshot 2.png", drawCode)
-        let hills = picture("hills.png", drawHills), poster = picture("poster.png", drawPoster)
+        let hills = picture("Screenshot 4.png", drawHills), poster = picture("Screenshot 3.png", drawPoster)
         return [
             ClipItem(kind: .link, date: ago(3100), text: "https://github.com/", pinned: true, contentKey: "p1"),
             ClipItem(kind: .text, date: ago(3000), text: "Invoice footer", pinned: true, contentKey: "p2"),
             ClipItem(kind: .text, date: ago(0), text: copiedText, contentKey: "t1"),
             ClipItem(kind: .screenshot, date: ago(4), filePath: invoice, ocrText: "Invoice INV-2048 Total", contentKey: "s1"),
-            ClipItem(kind: .image, date: ago(12), filePath: hills, ocrText: "", contentKey: "i1"),
+            ClipItem(kind: .screenshot, date: ago(12), filePath: hills, ocrText: "", contentKey: "i1"),
             ClipItem(kind: .link, date: ago(25), text: "https://developer.apple.com/design", contentKey: "l1"),
             ClipItem(kind: .screenshot, date: ago(40), filePath: code, ocrText: "", contentKey: "s2"),
             ClipItem(kind: .text, date: ago(60), text: "Design review at 4 pm, room 2", contentKey: "t2"),
-            ClipItem(kind: .image, date: ago(75), filePath: poster, ocrText: "", contentKey: "i2"),
+            ClipItem(kind: .screenshot, date: ago(75), filePath: poster, ocrText: "", contentKey: "i2"),
             ClipItem(kind: .link, date: ago(90), text: "https://swift.org/documentation", contentKey: "l2"),
         ]
     }
@@ -805,7 +901,7 @@ enum DemoArt {
         rgb(0.10, 0.11, 0.145).setFill(); r.fill()
         let colors = [rgb(0.98, 0.45, 0.62), rgb(0.40, 0.82, 0.92), rgb(0.66, 0.56, 0.98), rgb(0.98, 0.74, 0.42), rgb(0.55, 0.60, 0.70)]
         let rows: [(CGFloat, [CGFloat])] = [(0, [150, 260]), (1, [120, 210, 180]), (1, [260, 130]), (2, [180, 240, 110]), (2, [130, 300]),
-                                           (1, [90]), (1, [210, 170, 150]), (2, [280, 120]), (2, [140, 200, 160]), (1, [90]), (0, [70])]
+                                           (1, [90]), (1, [210, 170, 150]), (2, [280, 120]), (2, [140, 200, 160])]
         for (i, row) in rows.enumerated() {
             var x = 100 + row.0 * 80
             for (j, w) in row.1.enumerated() { bar(x, 900 - CGFloat(i) * 80, w, 30, colors[(i * 2 + j) % 5]); x += w + 32 }
