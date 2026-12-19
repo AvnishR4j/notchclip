@@ -13,6 +13,9 @@ final class NotchController {
     private var observers: [(NotificationCenter, NSObjectProtocol)] = []
     private var openWork: DispatchWorkItem?
     private var closeWork: DispatchWorkItem?
+    /// Steps that wait until the island is out of sight behind the notch.
+    private var settleWork: [DispatchWorkItem] = []
+    private var restWork: DispatchWorkItem?
     private var tracker: PanelTracker?
     /// The last pointer sample, for telling a deliberate move to the notch from a quick pass along the menu bar.
     private var lastSample: (point: CGPoint, time: TimeInterval)?
@@ -26,6 +29,8 @@ final class NotchController {
     /// A faster pointer must stay on the notch this long, so passing by doesn't open it.
     static let passByDwell: TimeInterval = 0.07
     static let closeGrace: TimeInterval = 0.18
+    /// How long the closing island takes to slip behind the notch.
+    static let tuckedAfter: TimeInterval = 0.27
 
     var onClose: (() -> Void)?
     /// For the benchmark: a pointer position to use instead of the real one, and a hook when the panel opens.
@@ -221,6 +226,8 @@ final class NotchController {
         self.sticky = sticky
         pointerVisited = !sticky
         guard !model.isOpen else { return }
+        cancelSettle()
+        model.resting = false
         model.pulse = false
         model.isOpen = true
         model.cardsShown = true
@@ -240,31 +247,66 @@ final class NotchController {
         guard model.isOpen else { return }
         model.isOpen = false
         sticky = false
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+        panel?.ignoresMouseEvents = true
+        settle(after: Self.tuckedAfter) { controller in
+            guard let panel = controller.panel, panel.isKeyWindow else { return }
+            // Hand keyboard focus back to whatever app was in use. The window leaves the screen
+            // for an instant, so this waits until there is nothing left to see.
+            panel.orderOut(nil)
+            panel.orderFrontRegardless()
+        }
+        settle(after: 0.4) { controller in
+            var quiet = Transaction()
+            quiet.disablesAnimations = true
+            withTransaction(quiet) { controller.model.cardsShown = false }
+        }
+        if !model.pulse { rest(after: 0.4) }
+        onClose?()
+    }
+
+    /// Runs a step once the panel has been closed for a while, unless it opens again first.
+    private func settle(after delay: TimeInterval, _ step: @escaping @MainActor (NotchController) -> Void) {
+        let work = DispatchWorkItem { [weak self] in
             MainActor.assumeIsolated {
                 guard let self, !self.model.isOpen else { return }
-                var quiet = Transaction()
-                quiet.disablesAnimations = true
-                withTransaction(quiet) { self.model.cardsShown = false }
+                step(self)
             }
         }
-        if let panel {
-            panel.ignoresMouseEvents = true
-            if panel.isKeyWindow {
-                // Hand keyboard focus back to whatever app was in use.
-                panel.orderOut(nil)
-                panel.orderFrontRegardless()
+        settleWork.append(work)
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
+    }
+
+    private func cancelSettle() {
+        settleWork.forEach { $0.cancel() }
+        settleWork = []
+        restWork?.cancel()
+    }
+
+    /// Stops drawing the closed island once it has settled behind the notch. Only the latest call counts.
+    private func rest(after delay: TimeInterval) {
+        restWork?.cancel()
+        let work = DispatchWorkItem { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self, !self.model.isOpen, !self.model.pulse else { return }
+                self.model.resting = true
             }
         }
-        onClose?()
+        restWork = work
+        DispatchQueue.main.asyncAfter(deadline: .now() + delay, execute: work)
     }
 
     /// A brief nudge of the closed island when something new arrives.
     func pulse() {
         guard !model.isOpen, !model.hiddenForFullscreen else { return }
+        restWork?.cancel()
+        model.resting = false
         model.pulse = true
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.45) { [weak self] in
-            MainActor.assumeIsolated { self?.model.pulse = false }
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                self.model.pulse = false
+                if !self.model.isOpen { self.rest(after: 0.8) }
+            }
         }
     }
 

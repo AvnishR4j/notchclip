@@ -10,6 +10,8 @@ final class NotchModel {
     var isOpen = false
     var pulse = false
     var hiddenForFullscreen = false
+    /// Closed and settled behind the notch: nothing is drawn at all until the next opening or nudge.
+    var resting = true
     /// Cards rise in when the panel opens; they're reset quietly after it has closed,
     /// so closing animates only the island.
     var cardsShown = false
@@ -73,9 +75,25 @@ final class NotchModel {
         geometry.notchHeight + Self.contentHeight(search: true, filters: true, hasPinned: true, hasRecent: true)
     }
 
-    /// The closed island is a few points wider than the notch so its edges are hidden.
+    /// The notch and a few points beside it: the area that opens the panel, and the size a nudge grows from.
     var closedWidth: CGFloat { geometry.hasNotch ? geometry.notchWidth + 8 : geometry.notchWidth }
     var closedHeight: CGFloat { geometry.hasNotch ? geometry.notchHeight : 26 }
+
+    /// The share of the closing animation that happens behind the notch. The island aims a little
+    /// smaller than the notch, so its edges slip behind all sides of it together and at speed,
+    /// instead of creeping the last few points in view.
+    private static let tuck: CGFloat = 0.04
+
+    private func tucked(_ notch: CGFloat, from open: CGFloat) -> CGFloat {
+        notch - (open - notch) * Self.tuck / (1 - Self.tuck)
+    }
+
+    /// The closed island: hidden behind the notch, or a small pill where there is no notch.
+    var closedIsland: (width: CGFloat, height: CGFloat, ear: CGFloat, bottom: CGFloat) {
+        guard geometry.hasNotch else { return (closedWidth, closedHeight, 6, 13) }
+        // Corners rounder than the notch's own, so they can't show beside them.
+        return (tucked(geometry.notchWidth, from: openWidth), tucked(geometry.notchHeight, from: openHeight), tucked(0, from: 12), 13)
+    }
 
     /// Clears the transient state when the panel closes.
     func resetTransientState() {

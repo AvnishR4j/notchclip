@@ -66,6 +66,7 @@ After a build, the app binary has a few developer options:
 |---|---|
 | `--self-test` | Checks capture, screenshots, thumbnails and text recognition, using a private clipboard |
 | `--bench` | Measures opening, closing and search speed with 500 sample items |
+| `--check-close [folder]` | Measures, on every screen refresh, anything the closing panel would leave visible outside the notch |
 | `--render-preview <folder>` | Draws the panel with sample data to PNG files |
 | `--render-media <folder>` | Draws the launch images |
 | `--render-demo <folder>` | Draws the frames of the demo above; `scripts/encode-video.swift` and `scripts/make-gif.swift` turn them into the MP4 and GIF |

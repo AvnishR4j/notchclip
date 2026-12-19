@@ -13,8 +13,8 @@ struct IslandShape: Shape {
 
     func path(in rect: CGRect) -> Path {
         let w = rect.width, h = rect.height
-        let t = min(ear, w / 4)
-        let b = min(bottomRadius, (w - 2 * t) / 2, h - t)
+        let t = max(0, min(ear, w / 4))
+        let b = max(0, min(bottomRadius, (w - 2 * t) / 2, h - t))
         var p = Path()
         p.move(to: CGPoint(x: rect.minX, y: rect.minY))
         p.addQuadCurve(to: CGPoint(x: rect.minX + t, y: rect.minY + t), control: CGPoint(x: rect.minX + t, y: rect.minY))
