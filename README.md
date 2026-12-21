@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/brand/mark-coral-512.png" width="112" height="112" alt="NotchClip logo: a coral orb with the notch bitten out">
+</p>
+
 # NotchClip
 
 Your MacBook notch, now a clipboard history. Free, private, native Swift.

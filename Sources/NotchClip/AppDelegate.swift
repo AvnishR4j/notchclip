@@ -325,10 +325,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         store.saveNow()
     }
 
+    /// The "Bite" mark as a template image, so macOS tints it for light and dark menu bars.
+    private static func menuBarIcon() -> NSImage? {
+        if let url = Bundle.main.url(forResource: "MenuBarIconTemplate", withExtension: "pdf"),
+           let image = NSImage(contentsOf: url) {
+            image.size = NSSize(width: 18, height: 18)
+            image.isTemplate = true
+            image.accessibilityDescription = "NotchClip"
+            return image
+        }
+        return NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: "NotchClip")
+    }
+
     private func installStatusItem() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.variableLength)
         if let button = item.button {
-            button.image = NSImage(systemSymbolName: "doc.on.clipboard", accessibilityDescription: "NotchClip")
+            button.image = Self.menuBarIcon()
         }
         let menu = NSMenu()
         let show = NSMenuItem(title: "Show History", action: #selector(showHistory), keyEquivalent: "")

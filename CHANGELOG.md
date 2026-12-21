@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.3 (December 21, 2026)
+
+- New app icon and menu bar icon.
+
 ## 1.0.2 (December 21, 2026)
 
 - NotchClip now opens by itself when you log in, so it's ready after every restart. Turn this off with **Open at Login** in the menu bar icon's menu or in Settings, and it stays off.

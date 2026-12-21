@@ -1,4 +1,4 @@
-# Installing NotchClip 1.0.2
+# Installing NotchClip 1.0.3
 
 NotchClip keeps your clipboard and screenshot history in a black panel that grows out of your MacBook's notch. It is free.
 
@@ -8,8 +8,8 @@ These steps take about two minutes. You only have to do the "Open Anyway" part o
 
 ## 1. Install
 
-1. Double-click **NotchClip-1.0.2.dmg** (in your Downloads folder) to open it.
-   If you downloaded **NotchClip-1.0.2.zip** instead, double-click it and skip to step 3 with the NotchClip app it unpacks.
+1. Double-click **NotchClip-1.0.3.dmg** (in your Downloads folder) to open it.
+   If you downloaded **NotchClip-1.0.3.zip** instead, double-click it and skip to step 3 with the NotchClip app it unpacks.
 2. A window appears. Drag the **NotchClip** icon onto the **Applications** folder.
 3. Eject the disk: in the Finder sidebar, click the eject button next to **NotchClip**, or drag it to the Trash in the Dock.
 
