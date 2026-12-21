@@ -57,6 +57,41 @@ enum SelfTest {
         }
         check(store.items.count == before, "transient item skipped")
 
+        for marker in ClipPrivacy.skippedTypes.sorted() {
+            put {
+                $0.declareTypes([.string, NSPasteboard.PasteboardType(marker)], owner: nil)
+                $0.setString("secret-\(marker)", forType: .string)
+            }
+            check(store.items.count == before && !store.items.contains { $0.text?.contains("secret-") == true }, "\(marker) skipped")
+        }
+
+        store.add(ClipItem(kind: .text, sourceAppName: "Passwords", sourceBundleID: "com.apple.Passwords",
+                           text: "Dummy-Pass-123!", isSensitive: true, contentKey: "t:dummy"))
+        check(store.items.count == before, "item from the Passwords app never added")
+
+        // Purge on load: a history saved by an older version with Passwords items in it.
+        let purgeDir = temp.appendingPathComponent("purge", isDirectory: true)
+        try? FileManager.default.createDirectory(at: purgeDir, withIntermediateDirectories: true)
+        let old = [
+            ClipItem(kind: .text, sourceAppName: "Passwords", sourceBundleID: "com.apple.Passwords",
+                     text: "Leaked-Dummy-987!", isSensitive: true, contentKey: "t:p1"),
+            ClipItem(kind: .text, sourceAppName: "Keychain Access", sourceBundleID: "com.apple.keychainaccess",
+                     text: "Leaked-Dummy-654!", isSensitive: true, contentKey: "t:p2"),
+            ClipItem(kind: .text, sourceAppName: "Notes", sourceBundleID: "com.apple.Notes",
+                     text: "keep me", contentKey: "t:keep"),
+        ]
+        struct OldArchive: Encodable { var version = 1; var items: [ClipItem] }
+        let historyFile = purgeDir.appendingPathComponent("history.json")
+        try? JSONEncoder().encode(OldArchive(items: old)).write(to: historyFile)
+        let purged = HistoryStore(settings: settings, baseURL: purgeDir)
+        purged.load()
+        check(purged.items.map(\.text) == ["keep me"], "Passwords and Keychain items purged on load, others kept")
+        let onDisk = (try? String(contentsOf: historyFile, encoding: .utf8)) ?? ""
+        check(!onDisk.contains("Leaked-Dummy") && onDisk.contains("keep me"), "purged secrets gone from the history file")
+        check(purged.items.allSatisfy { !HistoryLogic.matches($0, query: "Leaked", filter: .all) }, "purged secrets not searchable")
+        check(!HistoryLogic.matches(ClipItem(kind: .text, text: "hT7#kq2!Lm", isSensitive: true, contentKey: "s"),
+                                    query: "kq2", filter: .all), "masked text not searchable")
+
         put { $0.setString("Hello from the self test", forType: .string) }
         check(store.items.count == before && store.items.first?.text == "Hello from the self test", "repeat moved to top, not duplicated")
 

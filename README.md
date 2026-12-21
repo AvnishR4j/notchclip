@@ -29,7 +29,7 @@ Your MacBook notch, now a clipboard history. Free, private, native Swift.
 - **No internet access.** The app runs in the macOS sandbox without the network permission, and contains no network code. See [the entitlements](Resources/NotchClip.entitlements).
 - **Everything stays on your Mac.** History is a JSON file plus images in the app's own container, `~/Library/Containers/com.avnishraj.notchclip`. It is not encrypted by the app.
 - **Text recognition runs on your Mac,** using Apple's Vision framework.
-- Items that password managers mark as private are never saved. Other text that looks like a password or card number is saved, but masked until you hover over it. Detection is a best guess and can miss things.
+- Passwords copied from the Passwords app or Keychain Access, and items that password managers mark as private, are never saved. Other text that looks like a password or card number is saved but always shown masked, and left out of search. Detection is a best guess and can miss things.
 - No analytics, no accounts, no third-party code.
 
 ## Download

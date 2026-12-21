@@ -76,7 +76,8 @@ public enum HistoryLogic {
         guard filter.accepts(item.kind) else { return false }
         let q = query.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !q.isEmpty else { return true }
-        let fields = [item.text, item.ocrText, item.fileName, item.linkHost, item.sourceAppName]
+        // Masked text is never searchable, so typing can't probe what it says.
+        let fields = [item.isSensitive ? nil : item.text, item.ocrText, item.fileName, item.linkHost, item.sourceAppName]
         return fields.contains { field in
             guard let field else { return false }
             return field.range(of: q, options: [.caseInsensitive, .diacriticInsensitive]) != nil

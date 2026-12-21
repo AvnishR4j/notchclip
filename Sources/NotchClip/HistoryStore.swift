@@ -38,12 +38,36 @@ final class HistoryStore {
         guard let data = try? Data(contentsOf: fileURL) else { return }
         do {
             items = try JSONDecoder().decode(Archive.self, from: data).items
+            purgeSecrets()
         } catch {
             NSLog("NotchClip: history file unreadable, starting fresh: \(error)")
             let backup = fileURL.deletingPathExtension().appendingPathExtension("broken.json")
             try? FileManager.default.removeItem(at: backup)
             try? FileManager.default.moveItem(at: fileURL, to: backup)
         }
+    }
+
+    /// Wipes anything a password app put in history before 1.0.4: from memory, from the
+    /// image folder, and from the history file, which is overwritten in place first so the
+    /// old text isn't left sitting in the file's previous contents.
+    private func purgeSecrets() {
+        let (kept, removed) = ClipPrivacy.purge(items)
+        guard !removed.isEmpty else { return }
+        items = kept
+        deleteFiles(of: removed)
+        overwriteHistoryFile()
+        saveNow()
+        NSLog("NotchClip: removed \(removed.count) item(s) copied from a password app")
+    }
+
+    private func overwriteHistoryFile() {
+        guard let handle = try? FileHandle(forWritingTo: fileURL) else { return }
+        defer { try? handle.close() }
+        let size = (try? handle.seekToEnd()) ?? 0
+        guard size > 0 else { return }
+        try? handle.seek(toOffset: 0)
+        try? handle.write(contentsOf: Data(count: Int(size)))
+        try? handle.synchronize()
     }
 
     private func scheduleSave() {
@@ -87,6 +111,7 @@ final class HistoryStore {
     // MARK: Changes
 
     func add(_ item: ClipItem) {
+        guard !ClipPrivacy.isBlockedSource(item.sourceBundleID) else { return }
         let result = HistoryLogic.insert(item, into: items, limit: settings.historyLimit)
         items = result.items
         deleteFiles(of: result.evicted)

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.4 (December 21, 2026)
+
+- Passwords copied from the Passwords app are no longer saved, and any saved before are removed.
+- Text that looks like a password or card number now stays masked, even when you hover over it, and its contents are left out of search.
+
 ## 1.0.3 (December 21, 2026)
 
 - New app icon and menu bar icon.

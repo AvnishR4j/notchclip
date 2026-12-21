@@ -360,8 +360,8 @@ struct CardBody: View {
             ThumbnailView(path: item.filePath)
         case .text:
             Group {
-                if item.isSensitive && !revealed {
-                    // Masked until hover: dots, never the real text.
+                if item.isSensitive {
+                    // Always masked: dots, never the real text, hover or not.
                     Text(String(repeating: "•", count: 8))
                         .font(.system(size: 12, weight: .bold))
                         .foregroundStyle(.white.opacity(0.5))
@@ -543,7 +543,7 @@ struct PinnedChip: View {
             leading
                 .frame(width: 14, height: 14)
                 .clipShape(RoundedRectangle(cornerRadius: 3.5, style: .continuous))
-            Text(item.isSensitive && !hovering ? String(repeating: "•", count: 8) : title)
+            Text(item.isSensitive ? String(repeating: "•", count: 8) : title)
                 .font(.system(size: 11, weight: .medium))
                 .foregroundStyle(.white.opacity(0.85))
                 .lineLimit(1)
