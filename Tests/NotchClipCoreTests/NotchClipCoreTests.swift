@@ -196,3 +196,26 @@ import Testing
         #expect(ExportName.unique(name, taken: [name]) == "Screenshot 1970-01-01 at 00.00.00 2.png")
     }
 }
+
+@Suite struct LoginPolicyTests {
+    @Test func onByDefault() {
+        #expect(LoginPolicy.step(choice: nil, state: .notRegistered, approvalAsked: false) == .register)
+        #expect(LoginPolicy.step(choice: nil, state: .notFound, approvalAsked: false) == .register)
+        #expect(LoginPolicy.step(choice: nil, state: .enabled, approvalAsked: false) == .nothing)
+    }
+
+    @Test func turnedOffInTheAppStaysOff() {
+        #expect(LoginPolicy.step(choice: false, state: .notRegistered, approvalAsked: false) == .nothing)
+        #expect(LoginPolicy.step(choice: false, state: .enabled, approvalAsked: false) == .unregister)
+    }
+
+    @Test func registeredAgainAfterAnUpdate() {
+        #expect(LoginPolicy.step(choice: true, state: .notFound, approvalAsked: true) == .register)
+    }
+
+    @Test func switchedOffInSystemSettingsIsAskedAboutOnce() {
+        #expect(LoginPolicy.step(choice: nil, state: .requiresApproval, approvalAsked: false) == .askForApproval)
+        #expect(LoginPolicy.step(choice: nil, state: .requiresApproval, approvalAsked: true) == .nothing)
+        #expect(LoginPolicy.step(choice: false, state: .requiresApproval, approvalAsked: true) == .unregister)
+    }
+}

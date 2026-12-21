@@ -15,6 +15,7 @@ Your MacBook notch, now a clipboard history. Free, private, native Swift.
 - **Pin** what you use often, and filter by type with one click.
 - **Clear everything unpinned** in one click, with 5 seconds to undo.
 - **Keyboard control:** arrows to move, Return to copy, ⌘⌫ to delete, Esc to close.
+- **Opens at login,** so it's there after every restart. Switch it off with **Open at Login** in the menu bar icon's menu.
 - **Check for Updates…** in the menu bar icon's menu opens the download page in your browser.
 
 ![The NotchClip panel open under the MacBook notch, showing a text note, a screenshot, a link and an image](docs/hero.png)
@@ -71,6 +72,7 @@ After a build, the app binary has a few developer options:
 | `--self-test` | Checks capture, screenshots, thumbnails and text recognition, using a private clipboard |
 | `--bench` | Measures opening, closing and search speed with 500 sample items |
 | `--check-close [folder]` | Measures, on every screen refresh, anything the closing panel would leave visible outside the notch |
+| `--login-status` | Shows whether this copy of the app opens at login |
 | `--check-drag` | Picks and drags cards in the panel with sample items |
 | `--render-preview <folder>` | Draws the panel with sample data to PNG files |
 | `--render-media <folder>` | Draws the launch images |

@@ -4,8 +4,10 @@ import SwiftUI
 
 /// Sets up the menu bar item and the notch island.
 @MainActor
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
+    private var loginItem: LoginItem?
+    private var loginMenuItem: NSMenuItem?
     private var notch: NotchController?
     private let settings = AppSettings.shared
     private lazy var store = HistoryStore(settings: settings)
@@ -49,7 +51,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         screenshots.start()
         ocr.enqueuePending()
         ThumbnailCache.shared.prewarm(store.items.filter { $0.kind == .image || $0.kind == .screenshot }.compactMap(\.filePath))
-        settingsWindow = SettingsWindowController(settings: settings, store: store, screenshots: screenshots,
+        loginItem = LoginItem(settings: settings)
+        settingsWindow = SettingsWindowController(settings: settings, store: store, screenshots: screenshots, loginItem: loginItem!,
                                                   pasteAccess: { [weak clipboard] in clipboard?.accessBehavior ?? .default })
         installMainMenu()
         installStatusItem()
@@ -305,6 +308,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     /// First launch: ask for the screenshots folder, then explain clipboard access if needed.
     private func runFirstLaunchSteps() {
+        loginItem?.apply()
         if !settings.screenshotsPromptShown, settings.screenshotsFolderPath == nil {
             screenshots?.askWhereScreenshotsGo()
             settings.screenshotsPromptShown = true
@@ -330,6 +334,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         let show = NSMenuItem(title: "Show History", action: #selector(showHistory), keyEquivalent: "")
         show.target = self
         menu.addItem(show)
+        let login = NSMenuItem(title: "Open at Login", action: #selector(toggleOpenAtLogin), keyEquivalent: "")
+        login.target = self
+        menu.addItem(login)
+        loginMenuItem = login
         let settingsItem = NSMenuItem(title: "Settings…", action: #selector(showSettings), keyEquivalent: ",")
         settingsItem.target = self
         menu.addItem(settingsItem)
@@ -341,6 +349,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         updates.target = self
         menu.addItem(updates)
         menu.addItem(NSMenuItem(title: "Quit NotchClip", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q"))
+        menu.delegate = self
         item.menu = menu
         statusItem = item
     }
@@ -357,6 +366,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     /// Opens the download page in the browser. NotchClip itself never goes online.
     @objc private func checkForUpdates() {
         NSWorkspace.shared.open(URL(string: "https://github.com/AvnishR4j/notchclip/releases/latest")!)
+    }
+
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        loginItem?.refresh()
+        loginMenuItem?.state = loginItem?.enabled == true ? .on : .off
+    }
+
+    @objc private func toggleOpenAtLogin() {
+        guard let loginItem else { return }
+        loginItem.set(!loginItem.enabled)
     }
 
     @objc private func showSettings() {

@@ -49,6 +49,17 @@ final class AppSettings {
         set { defaults.set(newValue, forKey: Keys.screenshotsPrompt) }
     }
 
+    /// Nil until the user turns Open at Login on or off.
+    var openAtLogin: Bool? {
+        get { defaults.object(forKey: Keys.openAtLogin) as? Bool }
+        set { defaults.set(newValue, forKey: Keys.openAtLogin) }
+    }
+
+    var loginApprovalAsked: Bool {
+        get { defaults.bool(forKey: Keys.loginApprovalAsked) }
+        set { defaults.set(newValue, forKey: Keys.loginApprovalAsked) }
+    }
+
     var pasteInfoShown: Bool {
         get { defaults.bool(forKey: Keys.pasteInfo) }
         set { defaults.set(newValue, forKey: Keys.pasteInfo) }
@@ -105,6 +116,8 @@ final class AppSettings {
         static let screenshotsPath = "screenshotsPath"
         static let screenshotsPrompt = "screenshotsPromptShown"
         static let pasteInfo = "pasteInfoShown"
+        static let openAtLogin = "openAtLogin"
+        static let loginApprovalAsked = "loginApprovalAsked"
         static let screenshotDestination = "screenshotDestination"
     }
 }

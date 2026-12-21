@@ -4,37 +4,73 @@ import Observation
 import ServiceManagement
 import SwiftUI
 
-/// Launch at login through SMAppService. With an ad-hoc signature macOS may refuse or
-/// ask for approval in System Settings, so the result is shown rather than assumed.
+/// Open at Login, through SMAppService. On unless the user turns it off. macOS keeps the
+/// registration, but drops it when an update replaces the app, so it is checked at every launch.
 @MainActor
 @Observable
 final class LoginItem {
     private(set) var enabled = false
     private(set) var message: String?
+    @ObservationIgnored private let settings: AppSettings
 
-    init() { refresh() }
+    init(settings: AppSettings) {
+        self.settings = settings
+        refresh()
+    }
 
-    func refresh() {
+    private var state: LoginPolicy.State {
         switch SMAppService.mainApp.status {
-        case .enabled:
-            enabled = true
-            message = nil
-        case .requiresApproval:
-            enabled = false
-            message = "Waiting for approval in System Settings › General › Login Items."
-        default:
-            enabled = false
+        case .enabled: .enabled
+        case .requiresApproval: .requiresApproval
+        case .notFound: .notFound
+        default: .notRegistered
         }
     }
 
-    func set(_ on: Bool) {
-        do {
-            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
-            message = nil
-        } catch {
-            message = "macOS refused: \(error.localizedDescription)"
+    func refresh() {
+        let state = state
+        enabled = state == .enabled
+        message = state == .requiresApproval && LoginPolicy.wanted(choice: settings.openAtLogin)
+            ? "Switched off in System Settings › General › Login Items." : nil
+    }
+
+    /// At launch: registers again if needed, and asks once if it is switched off in System Settings.
+    func apply() {
+        switch LoginPolicy.step(choice: settings.openAtLogin, state: state, approvalAsked: settings.loginApprovalAsked) {
+        case .register:
+            try? SMAppService.mainApp.register()
+            if state == .requiresApproval { askForApproval() }
+        case .unregister:
+            try? SMAppService.mainApp.unregister()
+        case .askForApproval:
+            askForApproval()
+        case .nothing:
+            break
         }
         refresh()
+    }
+
+    /// The user's own choice, from Settings or the menu.
+    func set(_ on: Bool) {
+        settings.openAtLogin = on
+        do {
+            if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
+        } catch {
+            NSLog("NotchClip: login item: \(error.localizedDescription)")
+        }
+        refresh()
+        if on, state == .requiresApproval { SMAppService.openSystemSettingsLoginItems() }
+    }
+
+    private func askForApproval() {
+        settings.loginApprovalAsked = true
+        let alert = NSAlert()
+        alert.messageText = "Open NotchClip at login?"
+        alert.informativeText = "macOS has NotchClip switched off in Login Items. Turn it on there to have it ready after every restart."
+        alert.addButton(withTitle: "Open Login Items")
+        alert.addButton(withTitle: "Not Now")
+        NSApp.activate()
+        if alert.runModal() == .alertFirstButtonReturn { SMAppService.openSystemSettingsLoginItems() }
     }
 }
 
@@ -46,9 +82,11 @@ final class SettingsWindowController {
     private let store: HistoryStore
     private let screenshots: ScreenshotWatcher
     private let pasteAccess: () -> NSPasteboard.AccessBehavior
-    private let loginItem = LoginItem()
+    private let loginItem: LoginItem
 
-    init(settings: AppSettings, store: HistoryStore, screenshots: ScreenshotWatcher, pasteAccess: @escaping () -> NSPasteboard.AccessBehavior) {
+    init(settings: AppSettings, store: HistoryStore, screenshots: ScreenshotWatcher, loginItem: LoginItem,
+         pasteAccess: @escaping () -> NSPasteboard.AccessBehavior) {
+        self.loginItem = loginItem
         self.settings = settings
         self.store = store
         self.screenshots = screenshots

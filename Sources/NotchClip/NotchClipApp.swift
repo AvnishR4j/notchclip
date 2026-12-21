@@ -24,6 +24,13 @@ enum NotchClipMain {
             print("screenshots go to: \(AppSettings.shared.screenshotDestination.rawValue)")
             exit(0)
         }
+        if CommandLine.arguments.contains("--login-status") {
+            // Diagnostics: whether this copy of the app opens at login. Changes nothing.
+            let names = ["notRegistered", "enabled", "requiresApproval", "notFound"]
+            let status = SMAppService.mainApp.status.rawValue
+            print("open at login: \(status < names.count ? names[status] : "\(status)")")
+            exit(0)
+        }
         if CommandLine.arguments.contains("--test-login-item") {
             // Diagnostics: try to register as a login item, report, then undo it.
             let service = SMAppService.mainApp
