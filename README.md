@@ -8,14 +8,14 @@ Your MacBook notch, now a clipboard history. Free, private, native Swift.
 
 ## Features
 
-- **Hover to open.** Move the pointer to the notch and everything you copied is there: text, links, images, files and screenshots. Move away and it closes.
+- **Hover to open.** Move the pointer to the notch and everything you copied is there: text, links, images, files and screenshots. Move away and it slips back into the notch.
 - **Type to search.** Finds text, links, file names, the source app, and words inside images and screenshots.
 - **Click to copy, or drag** a card into another app.
 - **Take several at once.** Shift-click picks a range, Command-click picks single cards. Then drag any of them to take them all, as separate files. Command-A picks everything shown, Command-C copies the picks.
 - **Pin** what you use often, and filter by type with one click.
 - **Clear everything unpinned** in one click, with 5 seconds to undo.
 - **Keyboard control:** arrows to move, Return to copy, ⌘⌫ to delete, Esc to close.
-- **Opens at login,** so it's there after every restart. Switch it off with **Open at Login** in the menu bar icon's menu.
+- **Opens at login,** so it's there after every restart. Switch it off with **Open at Login** in the menu bar icon's menu, and it stays off. It uses macOS's own Login Items, with no background helper.
 - **Check for Updates…** in the menu bar icon's menu opens the download page in your browser.
 
 ![The NotchClip panel open under the MacBook notch, showing a text note, a screenshot, a link and an image](docs/hero.png)
